@@ -1,0 +1,125 @@
+# Ship tracker, decisions
+
+Team rebased, four members. Last updated on 21 November 2026. Page numbers refer to the course brief, `8801-project.pdf`. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
+
+Where this file and an older note disagree, this file is the current one.
+
+## Application
+
+| Item | Decision |
+|---|---|
+| Idea | A live map of ships in the Baltic, built on AIS data from Digitraffic |
+| Features | Map, two events (a ship goes silent, a ship moves slowly inside an area), watch areas that users draw, a switch between the live feed and the replayed recording |
+| Services | `ingest` is the public write API. `tracker` saves each report once and finds events. `watch` serves the map page, the read API and the watch areas. Each has its own repo, pipeline and deployment |
+| Language | Python with FastAPI by default. Go only where it is really needed |
+| Map page | Plain HTML and JavaScript with Leaflet, served by `watch` |
+| Data sources | The 13 hour Digitraffic recording, replayed by the load generator, and the live Digitraffic feed through a bridge. Each report carries its source |
+| Stated load | 50 writes and 20 reads per second. Writes are also tested at 100 per second. The recording and the live feed together are about 90 writes per second |
+| Data retention | Positions are kept for 7 days |
+
+## Platform
+
+| Item | Decision |
+|---|---|
+| Tenant | ETAIS project `iti8801-team-project-rebased`. 8 vCPU, 16 GB RAM, 160 GB disk, 2 public addresses. Ends on 31 December 2026 |
+| Machines | Three k3s machines with 2 vCPU and 4.5 GB each, all k3s servers. One bastion VM with 2 vCPU and 2.5 GB |
+| Cluster install | cloud-init from Terraform. The first machine starts the cluster, the other two join it with a token |
+| Queue | RabbitMQ with quorum queues, three copies |
+| Database | PostgreSQL with CloudNativePG, a primary and a standby, with synchronous replication and `dataDurability: required`. While either PostgreSQL machine is down, writes to the database pause and the reports wait in RabbitMQ. One copy if memory runs short |
+| Disk | Each machine's own disk, through k3s local-path |
+| App address | A private address (VIP) that moves between the three machines, with the app's floating IP attached to it. TalTech Cloud offers no load balancer to tenants. Terraform creates a VIP port and gives each machine a port with the VIP in `allowed_address_pairs`. One Waldur API call from the pipeline, `attach_to_port`, puts the floating IP on the VIP port. keepalived moves the VIP, and the security group lets VRRP (protocol 112) through between the machines. Tested on day one |
+| HTTPS name | A subdomain of yananer.dev, Umut's domain, with an A record to the app's floating IP. cert-manager gets a Let's Encrypt certificate over HTTP-01, so port 80 stays open and redirects to 443. Use the Let's Encrypt staging server until it works, because a certificate for the same names can be issued only 5 times a week. .dev is on the browsers' HSTS preload list, so browsers allow only HTTPS with a valid certificate. Test the staging certificate with curl, not a browser. Not used: nip.io and sslip.io, which share one Let's Encrypt limit because they are not on the Public Suffix List, and DuckDNS, which Fortinet filters block as Dynamic DNS |
+| Admin access | SSH bastion on the second public address. SSH only from TalTech, the VPN and the members' homes |
+| Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. An agent in the cluster sends metrics and logs |
+| Alerts | A Discord channel, through a webhook |
+| Backups | A CronJob in the cluster takes a `pg_dump` of the database every hour and copies it over SSH to a separate Waldur volume attached to the bastion, so the dumps survive replacing the bastion VM. A restore uses the newest dump and loses at most the last hour of reports. S3 is not used, because the course gives the team only the tenant and p. 2 rules out other clouds |
+| Load generator and live bridge | On the bastion, sending to the public app address |
+| Cost | The TalTech Cloud order form prices a tenant by its quota, €1.44 per core, €0.72 per GB of RAM and €0.022 per GB of storage a month (21 November). The full quota of 8 cores, 16 GB and 160 GB comes to about €26.56 a month |
+
+## Delivery
+
+| Item | Decision |
+|---|---|
+| Code hosting | gitlab.cs.taltech.ee. Our accounts cannot create groups there (`can_create_group` is false, checked on 21 November), and we do not ask Siim for one, so the five repos are private projects in Umut's namespace. Every member joins them as a Maintainer |
+| Terraform provider | Siim Rebane's fork of the Waldur provider, `siimrebane/waldur` at `~> 0.3`. It fixes security groups not reaching the VM ports and was checked against ETAIS on 26 October 2026 |
+| Repos | `umutya/iti8801-rebased-infra` for Terraform, cluster add-ons, the work log and the process documents. `umutya/iti8801-rebased-ingest`, `-tracker` and `-watch` for the services, and `-loadgen` for the load generator and the live bridge. Created on 21 November with instance runners turned on |
+| Images | The GitLab container registry |
+| Terraform state and secrets | GitLab-managed Terraform state. Passwords in masked CI variables, never in git |
+| Environments | A staging namespace in the same cluster, one pod per service, with its own RabbitMQ vhost and database. A merge to main deploys to staging, a tag deploys to production |
+| Schema changes | A migration job runs before each deploy. Expand first, contract in a later deploy |
+| Reads during failover | `watch` serves the latest positions from memory |
+| Work split | The four milestones and all issues live in the infra repo, with one label per area. Members pick issues |
+
+## Memory estimate
+
+These numbers are estimates. Replace them with measurements from the real cluster.
+
+| Case | Needed | Available | Use |
+|---|---:|---:|---:|
+| Cluster, all machines up | 10.7 GB | 13.5 GB | 79 % |
+| Cluster, one machine rebooting | 7.5 GB | 9.0 GB | 83 % |
+| Bastion | 2.2 GB | 2.5 GB | 86 % |
+
+The plan uses all 16 GB of RAM and all 8 vCPU of the tenant.
+
+## Open items
+
+| Item | Next step |
+|---|---|
+| App address (#2) | Test on day one with two VMs. Check that the floating IP on the VIP port answers, and measure the gap when the machine holding the VIP is hard-rebooted. If ETAIS does not route a floating IP to a port with no machine behind it, the fallback is a keepalived script that moves the floating IP to the new holder's port with `attach_to_port`. That needs a Waldur token on the machines |
+| Internet access from the tenant (#3) | Needed by the live bridge and for pulling images. Check once the tenant exists |
+| VM sizes (#1) | The plan needs flavors with 2 vCPU and 4.5 GB, and 2 vCPU and 2.5 GB. TalTech sets the flavors, and we could not see them while the project had no tenant (21 November). Create the tenant first, then read the flavors in the portal or with the `waldur_openstack_flavor` data source before creating VMs. If those sizes do not exist, take the nearest ones that fit in 16 GB and redo the memory estimate |
+| Cluster API for the pipelines (#8) | The GitLab runner deploys through the cluster API, which p. 7 allows only from TalTech, the VPN and our homes. Decide whether port 6443 opens on the app address for those networks only, or the pipeline goes through the bastion. Check the runner's outgoing IP with a test job |
+| ETAIS project members | On 21 November only Umut and Anastassija were in the ETAIS project, both as project administrators. Adding members needs an organization owner, a project manager or a principal investigator. Nikolai and Barış asked Siim by email themselves on 21 November. p. 7 asks for every member to have their own access |
+| Demo slot (#15) | Not booked. Plan for 18 December at the latest |
+
+## Questions for the teachers
+
+None for now. Nikolai and Barış asked Siim themselves to be added to the ETAIS project. Research answered the load balancer, HTTPS and bastion questions, recorded in this file. Our reading of two other points in the brief is recorded here. A short gap while the VIP moves is handled by retries and counted in the SLO, see Checked risks. Digitraffic is a data source, not a cloud the system runs on (p. 2), and the demo also works from the recording alone. If a day-one test fails, for example the floating IP on the VIP port, that is the next reason to ask Siim, with the test result attached.
+
+## Checked risks
+
+| Risk | What the sources say | Check |
+|---|---|---|
+| Disk shared by etcd, RabbitMQ and PostgreSQL | etcd is "very sensitive to disk write latency". Red Hat says not to put heavy workloads on etcd drives. k3s puts local-path volumes under `/var/lib/rancher/k3s/storage` on the same disk unless `--default-local-storage-path` moves them | On each VM run `fio --rw=write --ioengine=sync --fdatasync=1 --directory=<dir> --size=22m --bs=3200 --name=mytest`. The 99th percentile of fdatasync must be under 10 ms |
+| Memory | RabbitMQ recommends at least three times the WAL limit, and the default WAL limit is 512 MiB, about 1.6 GB per node. A k3s server with embedded etcd used about 1.6 GB in the k3s measurements | Lower the WAL limit, set memory limits on every pod, measure in week one |
+| Synchronous replication with two copies | CloudNativePG recommends three instances for synchronous replication. With two, writes to the database pause while either PostgreSQL machine is down | Accepted. RabbitMQ holds the reports, and `watch` serves the last positions from memory |
+| Bastion as a single point | If the bastion is rebooted, dashboards, alerts, the load generator and the live bridge stop together. p. 7 asks the system to stay up "while any one of its machines is hard-rebooted", and whether the bastion counts is a reading of the brief | The load generator writes its list of accepted reports to disk as it goes. A laptop is ready to run the load generator. This covers both readings |
+| cloud-init data is not secret | The Waldur provider says `user_data` is stored unencrypted in Waldur's database and any process on the VM can read it from the metadata service. The k3s join token would sit there | Block pods from the metadata address with a network policy, or rotate the k3s token after the cluster is up |
+| Backups inside the tenant | p. 7 asks for "a backup elsewhere". The dumps sit on another machine and another disk than the database, but in the same tenant | Accepted. If the whole tenant is lost, the backups go with it, and a rebuild from the repositories brings the system back without its data |
+| Gap while the VIP moves | p. 7 asks for writes "all the time", also while any one machine is hard-rebooted. Requests to the app address fail until another machine takes the VIP | Measure the gap on day one. The load generator retries with the same key, and the SLO counts the gap |
+| Scope | p. 3 says the points are not on the UI | Mark the events, watch areas, the live/replay switch and the live bridge as stretch goals |
+
+## Sources
+
+- [CloudNativePG, replication](https://raw.githubusercontent.com/cloudnative-pg/cloudnative-pg/main/docs/src/replication.md)
+- [etcd, hardware recommendations](https://etcd.io/docs/v3.5/op-guide/hardware/)
+- [Red Hat, recommended etcd practices](https://docs.redhat.com/en/documentation/openshift_container_platform/4.20/html/etcd/etcd-practices)
+- [Nokia, verifying disk performance for etcd](https://documentation.nokia.com/nsp/24-8/Troubleshooting_Guide/verifydiskperformance.html)
+- [k3s, requirements](https://docs.k3s.io/installation/requirements)
+- [k3s, storage](https://docs.k3s.io/add-ons/storage)
+- [k3s, resource profiling](https://docs.k3s.io/reference/resource-profiling)
+- [RabbitMQ, quorum queues](https://www.rabbitmq.com/docs/quorum-queues)
+- [Waldur Terraform provider](https://github.com/waldur/terraform-provider-waldur)
+- [Waldur provider, port resource](https://raw.githubusercontent.com/waldur/terraform-provider-waldur/main/docs/resources/openstack_port.md)
+- [Siim Rebane's fork of the Waldur provider](https://github.com/siimrebane/terraform-provider-waldur)
+- [Waldur OpenStack plugin, Octavia LBaaS](https://docs.waldur.com/latest/developer-guide/plugins/openstack/)
+- [Waldur API, OpenStack instances](https://api-docs.waldur.com/latest/cloud-and-hpc-providers/openstack/instances/)
+- [Waldur API, OpenStack floating IPs](https://api-docs.waldur.com/latest/cloud-and-hpc-providers/openstack/floating-ips/)
+- [Waldur API, OpenStack ports](https://api-docs.waldur.com/latest/cloud-and-hpc-providers/openstack/ports/)
+- [ETAIS public OpenStack offerings](https://minu.etais.ee/api/marketplace-public-offerings/?type=OpenStack.Tenant)
+- [Let's Encrypt, rate limits](https://letsencrypt.org/docs/rate-limits/)
+- [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat)
+- [Google, HSTS for the .dev domain](https://security.googleblog.com/2017/09/broadening-hsts-to-secure-more-of-web.html)
+- [ETAIS overview](https://docs.hpc.ut.ee/public/ETAIS/overview)
+- [TalTech HPC, cloud quickstart](https://docs.hpc.taltech.ee/cloud.html)
+- [Highly available VIPs on OpenStack VMs with VRRP](https://www.codecentric.de/en/knowledge-hub/blog/highly-available-vips-openstack-vms-vrrp)
+
+## Milestones
+
+| Milestone | Dates | Done when |
+|---|---|---|
+| 1. Foundation | 21-29 Nov | Day-one checks are done first, the Waldur provider creating a tenant and a VM, a moving app address between two VMs, and the fio disk test. A pipeline builds the tenant and the VMs with Terraform. Everyone can SSH in with their own key, only from allowed addresses. k3s runs on all three machines. Each service and the load generator run on a laptop |
+| 2. Write path | 30 Nov-6 Dec | RabbitMQ and PostgreSQL run in the cluster. Each service deploys from its own pipeline. A report goes from the load generator through all three services onto the map. The repos are ready for the code review |
+| 3. Resilience | 7-13 Dec | Under load, a hard reboot, a database restart and a schema change lose nothing. Dashboards, SLO, both alerts, central logs with request ids, scheduled backups and a tested restore are in place. Events and watch areas work |
+| 4. Demo | 14-18 Dec | Five process documents are written. Every deploy, restore and access change has been done by two people. The post-mortem and the cost report are written. The demo is rehearsed |
