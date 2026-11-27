@@ -1,0 +1,12 @@
+# Work log
+
+| Date | Who | What | Link |
+|---|---|---|---|
+| 2026-11-05 | Umut | Measured the Digitraffic feed for 13 hours to choose the stated load | |
+| 2026-11-21 | Everyone | Agreed on the architecture and the decisions | docs/decisions.md |
+| 2026-11-21 | Umut | Created the five repos with instance runners on | |
+| 2026-11-21 | Umut | Added the milestones, labels and milestone 1 issues | |
+| 2026-11-21 | Umut | Added Nastya as Maintainer to all five repos | |
+| 2026-11-21 | Umut | Added the READMEs, docs/decisions.md and docs/architecture.svg | efe47512 |
+| 2026-11-21 | Umut | Added Nikolai and Barış as Maintainers to all five repos | #14 |
+| 2026-11-27 | Umut | Started the work log | #13 |
