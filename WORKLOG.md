@@ -10,3 +10,4 @@
 | 2026-11-21 | Umut | Added the READMEs, docs/decisions.md and docs/architecture.svg | efe47512 |
 | 2026-11-21 | Umut | Added Nikolai and Barış as Maintainers to all five repos | #14 |
 | 2026-11-27 | Umut | Started the work log | #13 |
+| 2026-11-28 | Umut | Moved the project idea, the architecture picture and the AIS probe into the repo, and translated the probe to English | docs/project-idea.md, poc/ais-probe/ |

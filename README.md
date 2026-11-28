@@ -55,6 +55,9 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 
 - `docs/decisions.md`, every decision with its reason and sources
 - `docs/architecture.svg`, the diagram above, exported from the team whiteboard
+- `docs/architecture.png`, the same diagram as a picture, for slides
+- `docs/project-idea.md`, the first pitch of the idea from 21 November. Where it and `docs/decisions.md` disagree, `docs/decisions.md` is the current one
+- `poc/ais-probe/`, the tool that measured the Digitraffic feed on 5 November and made the recording
 - Terraform, the cluster add-ons, the work log and the five process documents, as the issues add them
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
