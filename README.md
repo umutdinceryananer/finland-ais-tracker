@@ -16,7 +16,7 @@ The app itself stays small. The course points come from keeping it running under
 
 ![Ship Tracker architecture](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/raw/main/docs/architecture.svg)
 
-A report comes in through the app address and Traefik. `ingest` puts it on RabbitMQ, `tracker` saves it once in PostgreSQL, and `watch` shows it on the map. The app address is a VIP that moves to a healthy machine, RabbitMQ keeps three copies and PostgreSQL two, so any one machine can be hard-rebooted without losing a report. The bastion holds SSH access, monitoring, the backups and the load generator.
+A report comes in through the app address and Traefik. `ingest` puts it on RabbitMQ, `tracker` saves it once in PostgreSQL, and `watch` shows it on the map. The app address is a floating IP that a watcher on the bastion moves to a healthy machine, RabbitMQ keeps three copies and PostgreSQL two, so any one machine can be hard-rebooted without losing a report. The bastion holds SSH access, monitoring, the backups and the load generator.
 
 ## Repos
 
@@ -36,10 +36,10 @@ Each service has its own pipeline and deployment, and is changed and deployed on
 |---|---|
 | Language | Python with FastAPI. Go only where it is really needed |
 | Stated load | 50 writes and 20 reads per second. Writes are also tested at 100 |
-| Machines | One ETAIS tenant with three k3s servers (2 vCPU, 4.5 GB) and a bastion (2 vCPU, 2.5 GB) |
+| Machines | One ETAIS tenant with three k3s servers and a bastion, each 2 vCPU and 4 GB |
 | Queue | RabbitMQ with quorum queues, three copies |
 | Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are kept for 7 days |
-| App address | A VIP that keepalived moves between the machines, with the floating IP on the VIP port. HTTPS on a name under yananer.dev with Let's Encrypt |
+| App address | A floating IP on one machine's port. When that machine stops answering, a watcher on the bastion moves it to a healthy machine. HTTPS on port 8443 on a name under yananer.dev with Let's Encrypt, because TalTech blocks 80 and 443 |
 | Access | SSH only through the bastion, from TalTech, the VPN and our homes |
 | Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. Alerts go to Discord |
 | Backups | An hourly `pg_dump` to a separate volume on the bastion |
