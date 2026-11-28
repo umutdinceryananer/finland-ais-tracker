@@ -1,6 +1,6 @@
 # Ship tracker, decisions
 
-Team rebased, four members. Last updated on 21 November 2026. Page numbers refer to the course brief, `8801-project.pdf`. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
+Team rebased, four members. Last updated on 28 November 2026. Page numbers refer to the course brief, `8801-project.pdf`. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
 
 Where this file and an older note disagree, this file is the current one.
 
@@ -21,8 +21,8 @@ Where this file and an older note disagree, this file is the current one.
 
 | Item | Decision |
 |---|---|
-| Tenant | ETAIS project `iti8801-team-project-rebased`. 8 vCPU, 16 GB RAM, 160 GB disk, 2 public addresses. Ends on 31 December 2026 |
-| Machines | Three k3s machines with 2 vCPU and 4.5 GB each, all k3s servers. One bastion VM with 2 vCPU and 2.5 GB |
+| Tenant | ETAIS project `iti8801-team-project-rebased`. 8 vCPU, 16 GB RAM, 160 GB disk, 2 public addresses. Ends on 31 December 2026. The tenant `rebased` was created with Terraform on 28 November (#1) |
+| Machines | Four VMs with 2 vCPU and 4 GB each, the flavor `g1.medium2` or `g1.medium3`: three k3s machines, all k3s servers, and the bastion. TalTech has no flavor with 4.5 GB or 2.5 GB, and four times 4 GB uses exactly the 16 GB (#1) |
 | Cluster install | cloud-init from Terraform. The first machine starts the cluster, the other two join it with a token |
 | Queue | RabbitMQ with quorum queues, three copies |
 | Database | PostgreSQL with CloudNativePG, a primary and a standby, with synchronous replication and `dataDurability: required`. While either PostgreSQL machine is down, writes to the database pause and the reports wait in RabbitMQ. One copy if memory runs short |
@@ -34,7 +34,7 @@ Where this file and an older note disagree, this file is the current one.
 | Alerts | A Discord channel, through a webhook |
 | Backups | A CronJob in the cluster takes a `pg_dump` of the database every hour and copies it over SSH to a separate Waldur volume attached to the bastion, so the dumps survive replacing the bastion VM. A restore uses the newest dump and loses at most the last hour of reports. S3 is not used, because the course gives the team only the tenant and p. 2 rules out other clouds |
 | Load generator and live bridge | On the bastion, sending to the public app address |
-| Cost | The TalTech Cloud order form prices a tenant by its quota, €1.44 per core, €0.72 per GB of RAM and €0.022 per GB of storage a month (21 November). The full quota of 8 cores, 16 GB and 160 GB comes to about €26.56 a month |
+| Cost | The TalTech Cloud order form prices a tenant by its quota, €1.44 per core, €0.72 per GB of RAM and €0.0216 per GB of storage a month (read from the offering on 28 November). The full quota of 8 cores, 16 GB and 160 GB comes to €26.50 a month |
 
 ## Delivery
 
@@ -56,11 +56,11 @@ These numbers are estimates. Replace them with measurements from the real cluste
 
 | Case | Needed | Available | Use |
 |---|---:|---:|---:|
-| Cluster, all machines up | 10.7 GB | 13.5 GB | 79 % |
-| Cluster, one machine rebooting | 7.5 GB | 9.0 GB | 83 % |
-| Bastion | 2.2 GB | 2.5 GB | 86 % |
+| Cluster, all machines up | 10.7 GB | 12.0 GB | 89 % |
+| Cluster, one machine rebooting | 7.5 GB | 8.0 GB | 94 % |
+| Bastion | 2.2 GB | 4.0 GB | 55 % |
 
-The plan uses all 16 GB of RAM and all 8 vCPU of the tenant.
+The plan uses all 16 GB of RAM and all 8 vCPU of the tenant. With 4 GB machines the cluster fits only if RabbitMQ runs with a lower WAL limit than its default 512 MiB, which alone would need about 1.6 GB per machine. Set the WAL limit and a memory limit on every pod from the start, and measure as soon as RabbitMQ and PostgreSQL run. If it is still tight, run one PostgreSQL copy and keep staging small.
 
 ## Open items
 
@@ -68,7 +68,6 @@ The plan uses all 16 GB of RAM and all 8 vCPU of the tenant.
 |---|---|
 | App address (#2) | Test on day one with two VMs. Check that the floating IP on the VIP port answers, and measure the gap when the machine holding the VIP is hard-rebooted. If ETAIS does not route a floating IP to a port with no machine behind it, the fallback is a keepalived script that moves the floating IP to the new holder's port with `attach_to_port`. That needs a Waldur token on the machines |
 | Internet access from the tenant (#3) | Needed by the live bridge and for pulling images. Check once the tenant exists |
-| VM sizes (#1) | The plan needs flavors with 2 vCPU and 4.5 GB, and 2 vCPU and 2.5 GB. TalTech sets the flavors, and we could not see them while the project had no tenant (21 November). Create the tenant first, then read the flavors in the portal or with the `waldur_openstack_flavor` data source before creating VMs. If those sizes do not exist, take the nearest ones that fit in 16 GB and redo the memory estimate |
 | Cluster API for the pipelines (#8) | The GitLab runner deploys through the cluster API, which p. 7 allows only from TalTech, the VPN and our homes. Decide whether port 6443 opens on the app address for those networks only, or the pipeline goes through the bastion. Check the runner's outgoing IP with a test job |
 | ETAIS project members | On 21 November only Umut and Anastassija were in the ETAIS project, both as project administrators. Adding members needs an organization owner, a project manager or a principal investigator. Nikolai and Barış asked Siim by email themselves on 21 November. p. 7 asks for every member to have their own access |
 | Demo slot (#15) | Not booked. Plan for 18 December at the latest |

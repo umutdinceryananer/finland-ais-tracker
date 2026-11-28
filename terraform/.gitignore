@@ -1,0 +1,8 @@
+# Provider plugins and local working files
+.terraform/
+# State lives in GitLab, never in git
+*.tfstate
+*.tfstate.*
+# Variable files can hold secrets
+*.tfvars
+crash.log

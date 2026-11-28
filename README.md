@@ -36,7 +36,7 @@ Each service has its own pipeline and deployment, and is changed and deployed on
 |---|---|
 | Language | Python with FastAPI. Go only where it is really needed |
 | Stated load | 50 writes and 20 reads per second. Writes are also tested at 100 |
-| Machines | One ETAIS tenant with three k3s servers (2 vCPU, 4.5 GB) and a bastion (2 vCPU, 2.5 GB) |
+| Machines | One ETAIS tenant with three k3s servers and a bastion, each 2 vCPU and 4 GB |
 | Queue | RabbitMQ with quorum queues, three copies |
 | Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are kept for 7 days |
 | App address | A VIP that keepalived moves between the machines, with the floating IP on the VIP port. HTTPS on a name under yananer.dev with Let's Encrypt |
