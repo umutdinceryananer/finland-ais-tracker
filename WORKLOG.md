@@ -12,3 +12,4 @@
 | 2026-11-27 | Umut | Started the work log | #13 |
 | 2026-11-28 | Umut | Moved the project idea, the architecture picture and the AIS probe into the repo, and translated the probe to English | docs/project-idea.md, poc/ais-probe/ |
 | 2026-11-28 | Umut | Created the tenant with Terraform, read the flavors and chose four machines with 2 vCPU and 4 GB | #1 |
+| 2026-11-28 | Umut | Updated the decisions for the new brief: demo on 14 December, a pause of seconds is fine during a reboot, no "backup elsewhere" | docs/decisions.md |

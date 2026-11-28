@@ -1,6 +1,6 @@
 # Ship tracker, decisions
 
-Team rebased, four members. Last updated on 28 November 2026. Page numbers refer to the course brief, `8801-project.pdf`. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
+Team rebased, four members. Last updated on 28 November 2026. Page numbers refer to the course brief, `8801-project.pdf`, in the version that sets the demo on 14 December. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
 
 Where this file and an older note disagree, this file is the current one.
 
@@ -70,11 +70,11 @@ The plan uses all 16 GB of RAM and all 8 vCPU of the tenant. With 4 GB machines 
 | Internet access from the tenant (#3) | Needed by the live bridge and for pulling images. Check once the tenant exists |
 | Cluster API for the pipelines (#8) | The GitLab runner deploys through the cluster API, which p. 7 allows only from TalTech, the VPN and our homes. Decide whether port 6443 opens on the app address for those networks only, or the pipeline goes through the bastion. Check the runner's outgoing IP with a test job |
 | ETAIS project members | On 21 November only Umut and Anastassija were in the ETAIS project, both as project administrators. Adding members needs an organization owner, a project manager or a principal investigator. Nikolai and Barış asked Siim by email themselves on 21 November. p. 7 asks for every member to have their own access |
-| Demo slot (#15) | Not booked. Plan for 18 December at the latest |
+| Demo slot (#15) | Not booked. The demo is 30 minutes on Monday 14 December, in one of the three sessions that day, booked in Moodle. 18 December only if the slot is missed. The processes, the post-mortem and the cost report must be in the repository before it (p. 9) |
 
 ## Questions for the teachers
 
-None for now. Nikolai and Barış asked Siim themselves to be added to the ETAIS project. Research answered the load balancer, HTTPS and bastion questions, recorded in this file. Our reading of two other points in the brief is recorded here. A short gap while the VIP moves is handled by retries and counted in the SLO, see Checked risks. Digitraffic is a data source, not a cloud the system runs on (p. 2), and the demo also works from the recording alone. If a day-one test fails, for example the floating IP on the VIP port, that is the next reason to ask Siim, with the test result attached.
+None for now. Nikolai and Barış asked Siim themselves to be added to the ETAIS project. Research answered the load balancer, HTTPS and bastion questions, recorded in this file. Our reading of two other points in the brief is recorded here. p. 7 says a pause of seconds is fine while a machine is hard-rebooted, so a short gap while the app address moves is allowed. The load generator still retries and the SLO counts it, see Checked risks. Digitraffic is a data source, not a cloud the system runs on (p. 2), and the demo also works from the recording alone. If a day-one test fails, for example the floating IP on the VIP port, that is the next reason to ask Siim, with the test result attached.
 
 ## Checked risks
 
@@ -85,8 +85,8 @@ None for now. Nikolai and Barış asked Siim themselves to be added to the ETAIS
 | Synchronous replication with two copies | CloudNativePG recommends three instances for synchronous replication. With two, writes to the database pause while either PostgreSQL machine is down | Accepted. RabbitMQ holds the reports, and `watch` serves the last positions from memory |
 | Bastion as a single point | If the bastion is rebooted, dashboards, alerts, the load generator and the live bridge stop together. p. 7 asks the system to stay up "while any one of its machines is hard-rebooted", and whether the bastion counts is a reading of the brief | The load generator writes its list of accepted reports to disk as it goes. A laptop is ready to run the load generator. This covers both readings |
 | cloud-init data is not secret | The Waldur provider says `user_data` is stored unencrypted in Waldur's database and any process on the VM can read it from the metadata service. The k3s join token would sit there | Block pods from the metadata address with a network policy, or rotate the k3s token after the cluster is up |
-| Backups inside the tenant | p. 7 asks for "a backup elsewhere". The dumps sit on another machine and another disk than the database, but in the same tenant | Accepted. If the whole tenant is lost, the backups go with it, and a rebuild from the repositories brings the system back without its data |
-| Gap while the VIP moves | p. 7 asks for writes "all the time", also while any one machine is hard-rebooted. Requests to the app address fail until another machine takes the VIP | Measure the gap on day one. The load generator retries with the same key, and the SLO counts the gap |
+| Backups inside the tenant | p. 7 asks for "a backup on a schedule". An earlier version of the brief asked for "a backup elsewhere". The dumps sit on another machine and another disk than the database, but in the same tenant | Accepted. If the whole tenant is lost, the backups go with it, and a rebuild from the repositories brings the system back without its data |
+| Gap while the app address moves | p. 7 asks the system to answer and take writes while any one machine is hard-rebooted, and says "a pause of seconds there is fine". An earlier version asked for writes "all the time". Requests to the app address fail until another machine takes it over | Keep the gap to seconds and measure it under load. The load generator retries with the same key, and the SLO counts the gap |
 | Scope | p. 3 says the points are not on the UI | Mark the events, watch areas, the live/replay switch and the live bridge as stretch goals |
 
 ## Sources
@@ -121,4 +121,4 @@ None for now. Nikolai and Barış asked Siim themselves to be added to the ETAIS
 | 1. Foundation | 21-29 Nov | Day-one checks are done first, the Waldur provider creating a tenant and a VM, a moving app address between two VMs, and the fio disk test. A pipeline builds the tenant and the VMs with Terraform. Everyone can SSH in with their own key, only from allowed addresses. k3s runs on all three machines. Each service and the load generator run on a laptop |
 | 2. Write path | 30 Nov-6 Dec | RabbitMQ and PostgreSQL run in the cluster. Each service deploys from its own pipeline. A report goes from the load generator through all three services onto the map. The repos are ready for the code review |
 | 3. Resilience | 7-13 Dec | Under load, a hard reboot, a database restart and a schema change lose nothing. Dashboards, SLO, both alerts, central logs with request ids, scheduled backups and a tested restore are in place. Events and watch areas work |
-| 4. Demo | 14-18 Dec | Five process documents are written. Every deploy, restore and access change has been done by two people. The post-mortem and the cost report are written. The demo is rehearsed |
+| 4. Demo | 14 Dec, 18 Dec only if the slot is missed | Before the demo: five process documents are written. Every deploy, restore and access change has been done by two people. The post-mortem and the cost report are written. The demo is rehearsed |
