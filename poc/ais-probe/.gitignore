@@ -1,0 +1,4 @@
+__pycache__/
+# Recordings are up to several GB, keep them out of git
+ais-recording/
+*.tsv.gz
