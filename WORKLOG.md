@@ -13,3 +13,4 @@
 | 2026-11-28 | Umut | Moved the project idea, the architecture picture and the AIS probe into the repo, and translated the probe to English | docs/project-idea.md, poc/ais-probe/ |
 | 2026-11-28 | Umut | Created the tenant with Terraform, read the flavors and chose four machines with 2 vCPU and 4 GB | #1 |
 | 2026-11-28 | Umut | Updated the decisions for the new brief: demo on 14 December, a pause of seconds is fine during a reboot, no "backup elsewhere" | docs/decisions.md |
+| 2026-11-28 | Umut | Tested the moving app address with two VMs: a keepalived VIP does not work on ETAIS, a watcher that moves the floating IP does, with a 7.7 s gap during a hard reboot. Found that TalTech blocks ports 80 and 443 to floating IPs | #2 |

@@ -16,7 +16,7 @@ The app itself stays small. The course points come from keeping it running under
 
 ![Ship Tracker architecture](docs/architecture.svg)
 
-A report comes in through the app address and Traefik. `ingest` puts it on RabbitMQ, `tracker` saves it once in PostgreSQL, and `watch` shows it on the map. The app address is a VIP that moves to a healthy machine, RabbitMQ keeps three copies and PostgreSQL two, so any one machine can be hard-rebooted without losing a report. The bastion holds SSH access, monitoring, the backups and the load generator.
+A report comes in through the app address and Traefik. `ingest` puts it on RabbitMQ, `tracker` saves it once in PostgreSQL, and `watch` shows it on the map. The app address is a floating IP that a watcher on the bastion moves to a healthy machine, RabbitMQ keeps three copies and PostgreSQL two, so any one machine can be hard-rebooted without losing a report. The bastion holds SSH access, monitoring, the backups and the load generator.
 
 ## Repos
 
@@ -39,7 +39,7 @@ Each service has its own pipeline and deployment, and is changed and deployed on
 | Machines | One ETAIS tenant with three k3s servers and a bastion, each 2 vCPU and 4 GB |
 | Queue | RabbitMQ with quorum queues, three copies |
 | Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are kept for 7 days |
-| App address | A VIP that keepalived moves between the machines, with the floating IP on the VIP port. HTTPS on a name under yananer.dev with Let's Encrypt |
+| App address | A floating IP on one machine's port. When that machine stops answering, a watcher on the bastion moves it to a healthy machine. HTTPS on port 8443 on a name under yananer.dev with Let's Encrypt, because TalTech blocks 80 and 443 |
 | Access | SSH only through the bastion, from TalTech, the VPN and our homes |
 | Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. Alerts go to Discord |
 | Backups | An hourly `pg_dump` to a separate volume on the bastion |
@@ -58,6 +58,8 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 - `docs/architecture.png`, the same diagram as a picture, for slides
 - `docs/project-idea.md`, the first pitch of the idea from 21 November. Where it and `docs/decisions.md` disagree, `docs/decisions.md` is the current one
 - `poc/ais-probe/`, the tool that measured the Digitraffic feed on 5 November and made the recording
+- `poc/vip-test/`, the tools from the moving app address test on 28 November (#2)
+- `scripts/attach_floating_ip.py`, moves the app's floating IP to a machine's port with one Waldur API call
 - Terraform, the cluster add-ons, the work log and the five process documents, as the issues add them
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
