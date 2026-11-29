@@ -18,9 +18,9 @@
 | 2026-11-29 | Umut | Made the bastion and the three k3s machines with Terraform and cloud-init. Ran the fio disk test and a hard reboot test, rotated the k3s token and stored it as a CI variable | #4, #7 |
 | 2026-11-29 | Umut | Added the Terraform pipeline, and a timer on the bastion that keeps the pipeline's Waldur token alive | #5 |
 | 2026-11-29 | Umut | Checked internet access from the machines, measured the shared runner's address and chose a deploy runner on the bastion | #3, #8 |
-| 2026-11-29 | Umut | Wrote the load generator's replay of the recording. Tested it against ingest from !4 at 50 reports per second, also while RabbitMQ was stopped, and the queue got exactly the reports that ingest accepted | #12, loadgen !1 |
+| 2026-11-29 | Umut | Wrote the load generator's replay of the recording. Tested it against ingest from !4 at 50 reports per second, also while RabbitMQ was stopped, and the queue got exactly the reports that ingest accepted | #12, iti8801-rebased-loadgen!1 |
 | 2026-11-29 | Umut | Added the milestone 2 issues | #19 to #29 |
 | 2026-11-29 | Umut | Set up the deploy runner on the bastion with its own account in the cluster. Tested that it takes jobs only from protected branches, and that it comes back after a reboot of the bastion | #19 |
 | 2026-11-29 | Umut | Added cluster/ with the namespaces, default memory limits and deploy accounts, and a pipeline job that applies it. Gave members their own certificates for the cluster through a tunnel, made Umut's, and wrote how a new member gets one | #20 |
 | 2026-11-29 | Umut | Gave Nastya SSH access: her home address in the bastion's security group with Terraform, and her key on the four machines. Wrote how a member is added and taken away | #6 |
-| 2026-11-29 | Umut | Counted the reports in the recording with the same ship and time as an earlier one: 4,471 copies and 6,348 with another position. Wrote down that tracker saves a report once by ship, time and position, and made the load generator list that key | #10, loadgen !1 |
+| 2026-11-29 | Umut | Counted the reports in the recording with the same ship and time as an earlier one: 4,471 copies and 6,348 with another position. Wrote down that tracker saves a report once by ship, time and position, and made the load generator list that key | #10, iti8801-rebased-loadgen!1 |
