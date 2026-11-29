@@ -53,6 +53,57 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 
 ## How to run it
 
-Not written yet, see [infra issue #12](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/issues/12).
+You need Python 3.11 or newer and the recording, the folder with the `ais-*.tsv.gz` parts. It is 57 MB and stays out of git, ask Umut for it.
+
+```
+python -m venv .venv
+.venv\Scripts\activate          # Linux and macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
+python -m loadgen <recording folder> --url http://localhost:8000 --rate 50
+```
+
+It first asks ingest's `/healthz`, and stops if that does not answer 200. Then it sends one position report every 1/rate seconds to `POST /v1/reports`, and prints a line every 10 seconds:
+
+```
+   1:30  sent 4500  accepted 4500 (50.0/s)  retries 0  rejected 0  waiting 1  behind 0.0 s  paused 0 s
+```
+
+Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--minutes` and `--limit` to stop early, `--original-time`, and `--out` for where the lists go. `python -m loadgen --help` lists them all.
+
+## What it sends
+
+- Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped.
+- Each message as it was recorded, plus the `mmsi` from the topic. That is the format ingest takes, see its README.
+- The recording is moved in time, so that its first report is now. All reports move by the same amount, so the map looks live and the 7 day retention keeps them. The recording averages 41 reports per second, so at 50 per second the replay runs about 1.2 times faster, and the report times run ahead of the clock by about 12 minutes per hour. `--original-time` sends the times of 5 November instead.
+- 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway, and tracker must save each of them once.
+
+## What it writes
+
+Each run gets a folder `runs/<UTC start time>/` with two lists:
+
+- `accepted.tsv` holds every report that ingest answered with a 2xx. A report is written as soon as the answer arrives, and the list is pushed to the disk every 10 seconds. The columns are the report id `<mmsi>:<time>`, its number in the recording, the number of attempts, and when it was accepted, in epoch milliseconds. After a test, every id in this list must be in the database.
+- `rejected.tsv` holds the reports that ingest answered with a 4xx other than 408 and 429, which means the report itself is wrong. They are not sent again.
+
+## Retries
+
+A report gets no 2xx when ingest answers with a 5xx, 408 or 429, when the answer times out, or when there is no connection. Then it is sent again with the same body, so with the same id. The first retry comes after 0.5 s, then after 1, 2 and 4 s, and then every 10 s, until ingest accepts the report.
+
+While ingest is down, at most 200 reports wait for an answer (`--max-in-flight`), and the replay pauses. `behind` shows how late the next report is. When ingest is back, the waiting reports go through at once, and then the replay goes on at the stated rate instead of catching up in a burst. No report is skipped, the replay just takes longer. `paused` shows how long it waited in total.
+
+Tested on 29 November against ingest from !4 with RabbitMQ in Docker. At 50 per second for 2 minutes, 6,001 reports were accepted and the queue grew by exactly 6,001. RabbitMQ was then stopped during a 3 minute run, for 25 seconds plus 15 seconds to start again. The 200 waiting reports were retried 1,400 times in all, ingest reconnected by itself, and 7,326 reports were accepted while the queue grew by exactly 7,326.
+
+## Tests
+
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests fake ingest with httpx, so they need no running services.
+
+## Not yet
+
+The 20 reads per second of the stated load, and the bridge that forwards the live Digitraffic feed.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY

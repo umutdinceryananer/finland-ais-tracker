@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# The lists of each run
+runs/
+# The recording is 57 MB and stays out of git
+*.tsv.gz
