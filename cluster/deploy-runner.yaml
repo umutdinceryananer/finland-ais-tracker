@@ -1,7 +1,8 @@
 # The deploy runner's account in the cluster (issue #19). It may change anything in the cluster,
-# because the infra pipeline installs parts for the whole cluster, like namespaces and operators
-# (#20). Its token is the Secret below, and deleting that Secret cancels the token at once.
-# The README says how the token gets to the bastion.
+# because the job for this folder installs parts for the whole cluster, like namespaces and
+# operators (#20). Its token is the Secret below, and deleting that Secret cancels the token at
+# once. The job needs this account to run, so the first time a member applies this file by hand,
+# and bastion/gitlab-runner/README.md says how the token gets to the bastion.
 apiVersion: v1
 kind: ServiceAccount
 metadata:

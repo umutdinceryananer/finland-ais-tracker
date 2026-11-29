@@ -1,0 +1,64 @@
+# Access
+
+How a member gets into the repositories, the tenant and the cluster. This is one of the five process documents (p. 8). Every access change has to be done by at least two different members before the demo, and the work log shows who did it (p. 6).
+
+## Repositories
+
+Every member is a Maintainer in the five repos (#14). A Maintainer adds a new member in each of the five, under Manage, Members.
+
+## Tenant and SSH
+
+Only the bastion takes SSH from outside, on 193.40.156.144, and only from TalTech, the VPN and our homes (p. 7). A member's public key and home address go into `terraform/` in a merge request, and the pipeline applies it (#6). The ETAIS project itself takes new members through an organization owner, a project manager or a principal investigator (`docs/decisions.md`, Open items).
+
+## Cluster
+
+Every member has their own certificate for the cluster API. The API is not open to the internet: a member reaches it through an SSH tunnel to the bastion, so the new member needs SSH to the bastion first. The certificate only says who the member is. What they may do comes from the list in `cluster/members.yaml`, so taking a name off that list takes the rights away at once, even though the certificate stays valid until 31 December 2026.
+
+Set up on 29 November (#20). Umut signed his own certificate as root on k3s-1. When another member does steps 3 and 4 for the next member, two members will have done this access change.
+
+### The new member
+
+1. Make a key and a certificate request on your laptop. The key never leaves it. `<you>` is your GitLab username:
+   ```
+   mkdir -p ~/.kube/rebased
+   openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+     -keyout ~/.kube/rebased/<you>.key -out ~/.kube/rebased/<you>.csr -subj "/CN=<you>"
+   ```
+   In Git Bash on Windows, write `-subj "//CN=<you>"`, or the path conversion breaks it.
+2. Send `~/.kube/rebased/<you>.csr` to a member who already has access. It holds only your public key, so any channel is fine.
+
+### A member who already has access
+
+3. Add the new member to `cluster/members.yaml` in a merge request. Another member reviews it. Until main applies it, apply `cluster/` with the command at the top of `cluster/kustomization.yaml`.
+4. Sign the request on k3s-1, and send back the certificate and the cluster's CA certificate. Neither is secret:
+   ```
+   ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 "sudo sh -s -- <user> $(base64 < <user>.csr | tr -d '\n')" < scripts/sign-member.sh > <user>.crt
+   ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 'sudo cat /var/lib/rancher/k3s/server/tls/server-ca.crt' > ca.crt
+   ```
+   `sign-member.sh` checks that the request is for `CN=<user>` before it approves it.
+
+### The new member again
+
+5. Put both files into `~/.kube/rebased/` and write your kubeconfig. It is a file of its own, so it does not touch other clusters you use:
+   ```
+   export KUBECONFIG=~/.kube/rebased.yaml
+   kubectl config set-cluster rebased --server=https://127.0.0.1:16443 --certificate-authority=$HOME/.kube/rebased/ca.crt --embed-certs=true
+   kubectl config set-credentials <you> --client-certificate=$HOME/.kube/rebased/<you>.crt --client-key=$HOME/.kube/rebased/<you>.key --embed-certs=true
+   kubectl config set-context rebased --cluster=rebased --user=<you>
+   kubectl config use-context rebased
+   ```
+   `rebased.yaml` now holds your key too, so keep it to yourself.
+6. Open the tunnel and keep it open while you work. It uses port 16443 on your laptop, because Docker Desktop's Kubernetes can take 6443:
+   ```
+   ssh -N -L 16443:192.168.42.218:6443 ubuntu@193.40.156.144
+   ```
+7. In another terminal, with `KUBECONFIG` set as in step 5:
+   ```
+   kubectl auth whoami
+   kubectl get pods -A
+   ```
+   `auth whoami` shows your GitLab username.
+
+### Taking it away
+
+Take the member off `cluster/members.yaml` in a merge request. Their rights end as soon as the list is applied. Their certificate can still log in until 31 December, but may do nothing.

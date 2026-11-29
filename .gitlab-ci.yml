@@ -17,6 +17,7 @@ workflow:
 stages:
   - plan
   - apply
+  - cluster
 
 default:
   image:
@@ -100,3 +101,23 @@ apply-with-deletions:
   script:
     - terraform plan -lock-timeout=5m -out=plan.tfplan
     - terraform apply -lock-timeout=5m plan.tfplan
+
+# The cluster's own parts in cluster/ (issue #20): namespaces, limits and the deploy accounts, and
+# later the add-ons. A merge to main that changes cluster/ applies it. The job runs on the deploy
+# runner on the bastion (#19), the only place that reaches the cluster API, with the runner's own
+# account. A merge request cannot reach that runner, so a reviewer reads the YAML; the log of this
+# job shows what changed.
+cluster:
+  stage: cluster
+  tags: [deploy]
+  resource_group: cluster
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - cluster/**/*
+        - .gitlab-ci.yml
+  script:
+    # The diff only shows in the log what is about to change; it never stops the job. It fails for
+    # objects in a namespace that this same change adds, and apply catches every real error.
+    - kubectl diff --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/ || true
+    - kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/

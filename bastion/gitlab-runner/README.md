@@ -7,7 +7,7 @@ The deploy runner (#19). The deploy jobs of all five repos run here, on the bast
 | Runner | #3735 in the infra project, also enabled in ingest, tracker, watch and loadgen, and locked to these five |
 | Takes | only jobs with the tag `deploy`, and only from protected branches and tags, which are `main` and `v*` |
 | Runs them | with the shell executor, on the bastion as the user `gitlab-runner`, one job at a time, at most an hour each |
-| Cluster access | the ServiceAccount `kube-system/deploy-runner`, which may change anything in the cluster (`cluster-access.yaml`) |
+| Cluster access | the ServiceAccount `kube-system/deploy-runner`, which may change anything in the cluster (`cluster/deploy-runner.yaml`). Only the job for `cluster/` uses it. A service deploy uses the account `deploy` in `staging` or `production`, which may change only that namespace (`cluster/deploy-accounts.yaml`, #20) |
 
 On 29 November no shared runner had the tag `deploy`, so a deploy job lands only here. A job uses the runner like this:
 
@@ -29,13 +29,13 @@ Every job on this runner can read what the user `gitlab-runner` can read, the cl
 | Secret | Where |
 |---|---|
 | Runner token | `/etc/gitlab-runner/config.toml` on the bastion, readable only by root |
-| Cluster token | the Secret `kube-system/deploy-runner-token` in the cluster, and `/home/gitlab-runner/.kube/config` on the bastion, readable only by `gitlab-runner` |
+| Cluster tokens | the Secrets `kube-system/deploy-runner-token`, `staging/deploy-token` and `production/deploy-token` in the cluster, and on the bastion `/home/gitlab-runner/.kube/config`, `.kube/staging` and `.kube/production`, readable only by `gitlab-runner` |
 
 Neither is in git or in a CI variable, and none of the commands below prints them.
 
 ## Install
 
-From the `infra` directory, on a network that may SSH to the bastion. A rebuilt bastion needs all four steps again.
+From the `infra` directory, on a network that may SSH to the bastion. A rebuilt bastion needs all five steps again.
 
 1. Install GitLab Runner and kubectl. The script checks every download against the SHA-256 in it and can run again:
    ```
@@ -47,15 +47,23 @@ From the `infra` directory, on a network that may SSH to the bastion. A rebuilt 
      ssh ubuntu@193.40.156.144 "sudo sh -c 'CI_SERVER_TOKEN=\$(cat) gitlab-runner register --non-interactive --url https://gitlab.cs.taltech.ee --executor shell --name bastion-deploy'"; unset t
    ```
 3. Enable it in ingest, tracker, watch and loadgen: in each, Settings, CI/CD, Runners, Other available project runners. Then lock it in the infra project, Settings, CI/CD, Runners, edit the runner, Lock to current projects.
-4. Give it cluster access. The first command makes the account and its token on k3s-1. The second makes the kubeconfig there with `kubeconfig.sh` and writes it on the bastion, without printing it:
+4. Give it cluster access. The first command makes the runner's account and its token on k3s-1. The job for `cluster/` keeps the account in place later, but it needs the account to run, so the first time is by hand. The second command makes the kubeconfig there with `kubeconfig.sh` and writes it on the bastion, without printing it:
    ```
-   ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 'sudo k3s kubectl apply -f -' < bastion/gitlab-runner/cluster-access.yaml
+   ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 'sudo k3s kubectl apply -f -' < cluster/deploy-runner.yaml
 
    ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 'sudo sh -s' < bastion/gitlab-runner/kubeconfig.sh |
      ssh ubuntu@193.40.156.144 "sudo -u gitlab-runner -H sh -c 'umask 077 && mkdir -p ~/.kube && cat > ~/.kube/config'"
    ```
+5. Once the job `cluster` has applied `cluster/`, write the kubeconfigs of the two deploy accounts the same way:
+   ```
+   for env in staging production; do
+     ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 "sudo sh -s -- $env deploy" < bastion/gitlab-runner/kubeconfig.sh |
+       ssh ubuntu@193.40.156.144 "sudo -u gitlab-runner -H sh -c 'umask 077 && cat > ~/.kube/$env'"
+   done
+   ```
+   A deploy job picks one with `KUBECONFIG=$HOME/.kube/staging` or `KUBECONFIG=$HOME/.kube/production`.
 
-The kubeconfig points at k3s-1. While k3s-1 is down, deploys fail and need a second start once it is back.
+The kubeconfigs point at k3s-1. While k3s-1 is down, deploys fail and need a second start once it is back.
 
 ## Check
 
@@ -76,11 +84,11 @@ For example when a token may have leaked:
   ssh ubuntu@193.40.156.144 'sudo gitlab-runner reset-token --name bastion-deploy'
   ```
   If the old token does not work any more, this fails. Then delete the runner in GitLab and do steps 2 and 3 again.
-- Cluster token: delete it as below, then do step 4 again.
+- Cluster token: delete it as below, then do step 4 again, or step 5 for a deploy account.
 
 ## Take the access away
 
-- Cluster token: `sudo k3s kubectl -n kube-system delete secret deploy-runner-token` on a k3s machine. The token stops working at once.
+- Cluster token: `sudo k3s kubectl -n kube-system delete secret deploy-runner-token` on a k3s machine, or `-n staging delete secret deploy-token` for a deploy account. The token stops working at once.
 - Runner: delete it in GitLab, in the infra project under Settings, CI/CD, Runners, and run `sudo gitlab-runner unregister --all-runners` on the bastion.
 
 ## Upgrade

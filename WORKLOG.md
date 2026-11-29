@@ -21,3 +21,4 @@
 | 2026-11-29 | Umut | Wrote the load generator's replay of the recording. Tested it against ingest from !4 at 50 reports per second, also while RabbitMQ was stopped, and the queue got exactly the reports that ingest accepted | #12, loadgen !1 |
 | 2026-11-29 | Umut | Added the milestone 2 issues | #19 to #29 |
 | 2026-11-29 | Umut | Set up the deploy runner on the bastion with its own account in the cluster. Tested that it takes jobs only from protected branches, and that it comes back after a reboot of the bastion | #19 |
+| 2026-11-29 | Umut | Added cluster/ with the namespaces, default memory limits and deploy accounts, and a pipeline job that applies it. Gave members their own certificates for the cluster through a tunnel, made Umut's, and wrote how a new member gets one | #20 |

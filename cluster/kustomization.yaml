@@ -1,0 +1,15 @@
+# The cluster's own parts (issue #20). On a merge to main that changes this folder, the job
+# "cluster" in .gitlab-ci.yml applies it from the deploy runner on the bastion (#19):
+#
+#   kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/
+#
+# What this folder says wins over changes made by hand. Removing a file here does not delete what
+# it made; delete that by hand too. Outside manifests, like an operator's, are pinned to a version.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces.yaml
+  - limits.yaml
+  - deploy-runner.yaml
+  - deploy-accounts.yaml
+  - members.yaml
