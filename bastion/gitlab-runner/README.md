@@ -67,9 +67,20 @@ The runner works when GitLab shows it as online in Settings, CI/CD, Runners, and
 
 The runner's log says `Long polling issues detected` after every start. That matters for runners with many jobs. With one job at a time it delays nothing here.
 
+## Put in a new token
+
+For example when a token may have leaked:
+
+- Runner token: GitLab makes a new one, the runner writes it into its configuration, and the old one stops working at once. Done once on 29 November, and the runner was online again 4 seconds later.
+  ```
+  ssh ubuntu@193.40.156.144 'sudo gitlab-runner reset-token --name bastion-deploy'
+  ```
+  If the old token does not work any more, this fails. Then delete the runner in GitLab and do steps 2 and 3 again.
+- Cluster token: delete it as below, then do step 4 again.
+
 ## Take the access away
 
-- Cluster token: `sudo k3s kubectl -n kube-system delete secret deploy-runner-token` on a k3s machine. The token stops working at once. Step 4 makes a new one.
+- Cluster token: `sudo k3s kubectl -n kube-system delete secret deploy-runner-token` on a k3s machine. The token stops working at once.
 - Runner: delete it in GitLab, in the infra project under Settings, CI/CD, Runners, and run `sudo gitlab-runner unregister --all-runners` on the bastion.
 
 ## Upgrade
