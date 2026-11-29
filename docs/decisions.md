@@ -32,7 +32,7 @@ Where this file and an older note disagree, this file is the current one.
 | Admin access | SSH bastion on the second public address. SSH only from TalTech, the VPN and the members' homes |
 | Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. An agent in the cluster sends metrics and logs |
 | Alerts | A Discord channel, through a webhook |
-| Backups | A CronJob in the cluster takes a `pg_dump` of the database every hour and copies it over SSH to a separate Waldur volume attached to the bastion, so the dumps survive replacing the bastion VM. A restore uses the newest dump and loses at most the last hour of reports. S3 is not used, because the course gives the team only the tenant and p. 2 rules out other clouds |
+| Backups | A CronJob in the cluster takes a `pg_dump` of the database every hour and copies it over SSH to a separate Waldur volume attached to the bastion, so the dumps survive replacing the bastion VM. A restore uses the newest dump and loses at most the last hour of reports. S3 is not used, because the course gives the team only the tenant and p. 2 rules out other clouds. ETAIS snapshots are not used either. A snapshot makes a new image of the VM, and restoring one needs three times the disk free in the quota, while the machines use 140 of the 160 GB |
 | Load generator and live bridge | On the bastion, sending to the public app address |
 | Cost | The TalTech Cloud order form prices a tenant by its quota, €1.44 per core, €0.72 per GB of RAM and €0.0216 per GB of storage a month (read from the offering on 28 November). The full quota of 8 cores, 16 GB and 160 GB comes to €26.50 a month |
 
@@ -72,7 +72,7 @@ The plan uses all 16 GB of RAM and all 8 vCPU of the tenant. With 4 GB machines 
 |---|---|
 | Ingress (#17) | Traefik on 8443 with a DNS-01 certificate. Traefik and CoreDNS run 2 pods each on different machines: k3s starts them with one pod each, both on k3s-1 |
 | Watcher on the bastion (#18) | Turn the prototype `poc/vip-test/fip_watcher.py` into a service on the bastion. A machine counts as healthy only when its Traefik answers on 8443, not when SSH does. The watcher moves the address only to a healthy machine and notices a failure in about 1 s instead of 3.3 s. The machines have `release_floating_ips = false`: by default Waldur deletes the floating IP together with the machine it sits on, which happened to the test address on 28 November |
-| Longer Waldur token (#5) | Umut asks ETAIS support, support@hpc.ut.ee, for a 30 day token lifetime. Then the keep-alive on the bastion is only a backup |
+| Longer Waldur token (#5) | Umut asked ETAIS support, support@hpc.ut.ee, on 29 November to set his token lifetime to 30 days, or to let him use personal access tokens. Waiting for the answer. If they do, the keep-alive on the bastion is only a backup |
 | Port 8443 from the internet | Tested only from campus. Check from outside TalTech before the HTTPS name is set up |
 | Internet access from the tenant (#3) | Needed by the live bridge and for pulling images. Check once the tenant exists |
 | Cluster API for the pipelines (#8) | The GitLab runner deploys through the cluster API, which p. 7 allows only from TalTech, the VPN and our homes. Decide whether port 6443 opens on the app address for those networks only, or the pipeline goes through the bastion. Port 6443 to a floating IP passes from campus (tested 28 November, #2). Check the runner's outgoing IP with a test job |
@@ -120,6 +120,8 @@ None for now. Nikolai and Barış asked Siim themselves to be added to the ETAIS
 - [Public Suffix List](https://publicsuffix.org/list/public_suffix_list.dat)
 - [Google, HSTS for the .dev domain](https://security.googleblog.com/2017/09/broadening-hsts-to-secure-more-of-web.html)
 - [ETAIS overview](https://docs.hpc.ut.ee/public/ETAIS/overview)
+- [ETAIS, snapshots](https://docs.hpc.ut.ee/public/ETAIS/snapshots/)
+- [ETAIS, adding a VM, with the predefined security groups](https://docs.hpc.ut.ee/public/ETAIS/adding_vm/)
 - [TalTech HPC, cloud quickstart](https://docs.hpc.taltech.ee/cloud.html)
 - [Highly available VIPs on OpenStack VMs with VRRP](https://www.codecentric.de/en/knowledge-hub/blog/highly-available-vips-openstack-vms-vrrp)
 - [Neutron, virtual IPs with ML2/OVN](https://docs.openstack.org/neutron/latest/ovn/virtual_ips.html)
