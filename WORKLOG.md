@@ -23,3 +23,4 @@
 | 2026-11-29 | Umut | Set up the deploy runner on the bastion with its own account in the cluster. Tested that it takes jobs only from protected branches, and that it comes back after a reboot of the bastion | #19 |
 | 2026-11-29 | Umut | Added cluster/ with the namespaces, default memory limits and deploy accounts, and a pipeline job that applies it. Gave members their own certificates for the cluster through a tunnel, made Umut's, and wrote how a new member gets one | #20 |
 | 2026-11-29 | Umut | Gave Nastya SSH access: her home address in the bastion's security group with Terraform, and her key on the four machines. Wrote how a member is added and taken away | #6 |
+| 2026-11-29 | Umut | Counted the reports in the recording with the same ship and time as an earlier one: 4,471 copies and 6,348 with another position. Wrote down that tracker saves a report once by ship, time and position, and made the load generator list that key | #10, loadgen !1 |
