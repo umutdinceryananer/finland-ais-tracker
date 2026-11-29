@@ -36,6 +36,16 @@ resource "waldur_openstack_floating_ip" "app" {
   tenant = waldur_openstack_tenant.this.url
 }
 
+# The second public address, for administration: SSH to the bastion (issue #6). It is put on the
+# bastion when the bastion is made, in machines.tf, and never moves.
+resource "waldur_openstack_floating_ip" "bastion" {
+  tenant = waldur_openstack_tenant.this.url
+}
+
+output "bastion_address" {
+  value = waldur_openstack_floating_ip.bastion.address
+}
+
 output "app_address" {
   value = waldur_openstack_floating_ip.app.address
 }

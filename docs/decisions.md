@@ -1,6 +1,6 @@
 # Ship tracker, decisions
 
-Team rebased, four members. Last updated on 28 November 2026. Page numbers refer to the course brief, `8801-project.pdf`, in the version that sets the demo on 14 December. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
+Team rebased, four members. Last updated on 29 November 2026. Page numbers refer to the course brief, `8801-project.pdf`, in the version that sets the demo on 14 December. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
 
 Where this file and an older note disagree, this file is the current one.
 
@@ -22,8 +22,8 @@ Where this file and an older note disagree, this file is the current one.
 | Item | Decision |
 |---|---|
 | Tenant | ETAIS project `iti8801-team-project-rebased`. 8 vCPU, 16 GB RAM, 160 GB disk, 2 public addresses. Ends on 31 December 2026. The tenant `rebased` was created with Terraform on 28 November (#1) |
-| Machines | Four VMs with 2 vCPU and 4 GB each, the flavor `g1.medium2` or `g1.medium3`: three k3s machines, all k3s servers, and the bastion. TalTech has no flavor with 4.5 GB or 2.5 GB, and four times 4 GB uses exactly the 16 GB (#1) |
-| Cluster install | cloud-init from Terraform. The first machine starts the cluster, the other two join it with a token |
+| Machines | Four VMs with 2 vCPU and 4 GB each, the flavor `g1.medium2` or `g1.medium3`: three k3s machines, all k3s servers, and the bastion. TalTech has no flavor with 4.5 GB or 2.5 GB, and four times 4 GB uses exactly the 16 GB (#1). Made with Terraform on 29 November with `g1.medium2` (#7): k3s-1, k3s-2 and k3s-3 with a 40 GB disk each and no public address, and the bastion with 20 GB on the second public address. 20 GB of the quota stay free for the backup volume |
+| Cluster install | cloud-init from Terraform. The first machine starts the cluster, the other two join it with a token. Done on 29 November (#7): k3s `v1.37.2+k3s1`, three servers with embedded etcd, all Ready. The first token sits unencrypted in Waldur's cloud-init data, so it was rotated with `k3s token rotate` once the cluster was up, and the servers were restarted one at a time. The old token now gets 401 from every server. A machine rebuilt later gets the current token in its cloud-init again, so rotate once more after a rebuild. Snapshots taken before a rotation need the old token to restore |
 | Queue | RabbitMQ with quorum queues, three copies |
 | Database | PostgreSQL with CloudNativePG, a primary and a standby, with synchronous replication and `dataDurability: required`. While either PostgreSQL machine is down, writes to the database pause and the reports wait in RabbitMQ. One copy if memory runs short |
 | Disk | Each machine's own disk, through k3s local-path |
@@ -44,7 +44,7 @@ Where this file and an older note disagree, this file is the current one.
 | Terraform provider | Siim Rebane's fork of the Waldur provider, `siimrebane/waldur` at `~> 0.3`. It fixes security groups not reaching the VM ports and was checked against ETAIS on 26 October 2026 |
 | Repos | `umutya/iti8801-rebased-infra` for Terraform, cluster add-ons, the work log and the process documents. `umutya/iti8801-rebased-ingest`, `-tracker` and `-watch` for the services, and `-loadgen` for the load generator and the live bridge. Created on 21 November with instance runners turned on |
 | Images | The GitLab container registry |
-| Terraform state and secrets | GitLab-managed Terraform state. Passwords in masked CI variables, never in git |
+| Terraform state and secrets | GitLab-managed Terraform state. Passwords in masked CI variables, never in git. On a laptop they sit in `*.tfvars` files, which git ignores. The k3s token is the masked, protected CI variable `TF_VAR_k3s_token` (29 November, #7) |
 | Environments | A staging namespace in the same cluster, one pod per service, with its own RabbitMQ vhost and database. A merge to main deploys to staging, a tag deploys to production |
 | Schema changes | A migration job runs before each deploy. Expand first, contract in a later deploy |
 | Reads during failover | `watch` serves the latest positions from memory |
@@ -60,13 +60,16 @@ These numbers are estimates. Replace them with measurements from the real cluste
 | Cluster, one machine rebooting | 7.5 GB | 8.0 GB | 94 % |
 | Bastion | 2.2 GB | 4.0 GB | 55 % |
 
+First measurement on 29 November, with k3s only and no workload (#7). Each machine shows 3916 MiB to the system, not 4096. A k3s server uses 0.8 to 1.0 GiB in all, of which the k3s process is 0.55 to 0.7 GiB, less than the 1.6 GB in the k3s measurements. The bastion uses 0.45 GiB.
+
 The plan uses all 16 GB of RAM and all 8 vCPU of the tenant. With 4 GB machines the cluster fits only if RabbitMQ runs with a lower WAL limit than its default 512 MiB, which alone would need about 1.6 GB per machine. Set the WAL limit and a memory limit on every pod from the start, and measure as soon as RabbitMQ and PostgreSQL run. If it is still tight, run one PostgreSQL copy and keep staging small.
 
 ## Open items
 
 | Item | Next step |
 |---|---|
-| Watcher on the bastion (#7) | Turn the prototype `poc/vip-test/fip_watcher.py` into a service on the bastion. It checks each machine's own address and the app port, picks a healthy machine, and notices a failure in about 1 s instead of 3.3 s. Set `release_floating_ips = false` on the machines: by default Waldur deletes the floating IP together with the machine it sits on, which happened to the test address on 28 November |
+| Ingress (#17) | Traefik on 8443 with a DNS-01 certificate. Traefik and CoreDNS run 2 pods each on different machines: k3s starts them with one pod each, both on k3s-1 |
+| Watcher on the bastion (#18) | Turn the prototype `poc/vip-test/fip_watcher.py` into a service on the bastion. A machine counts as healthy only when its Traefik answers on 8443, not when SSH does. The watcher moves the address only to a healthy machine and notices a failure in about 1 s instead of 3.3 s. The machines have `release_floating_ips = false`: by default Waldur deletes the floating IP together with the machine it sits on, which happened to the test address on 28 November |
 | Port 8443 from the internet | Tested only from campus. Check from outside TalTech before the HTTPS name is set up |
 | Internet access from the tenant (#3) | Needed by the live bridge and for pulling images. Check once the tenant exists |
 | Cluster API for the pipelines (#8) | The GitLab runner deploys through the cluster API, which p. 7 allows only from TalTech, the VPN and our homes. Decide whether port 6443 opens on the app address for those networks only, or the pipeline goes through the bastion. Port 6443 to a floating IP passes from campus (tested 28 November, #2). Check the runner's outgoing IP with a test job |
@@ -81,13 +84,15 @@ None for now. Nikolai and Barış asked Siim themselves to be added to the ETAIS
 
 | Risk | What the sources say | Check |
 |---|---|---|
-| Disk shared by etcd, RabbitMQ and PostgreSQL | etcd is "very sensitive to disk write latency". Red Hat says not to put heavy workloads on etcd drives. k3s puts local-path volumes under `/var/lib/rancher/k3s/storage` on the same disk unless `--default-local-storage-path` moves them | On each VM run `fio --rw=write --ioengine=sync --fdatasync=1 --directory=<dir> --size=22m --bs=3200 --name=mytest`. The 99th percentile of fdatasync must be under 10 ms |
-| Memory | RabbitMQ recommends at least three times the WAL limit, and the default WAL limit is 512 MiB, about 1.6 GB per node. A k3s server with embedded etcd used about 1.6 GB in the k3s measurements | Lower the WAL limit, set memory limits on every pod, measure in week one |
+| Disk shared by etcd, RabbitMQ and PostgreSQL | etcd is "very sensitive to disk write latency". Red Hat says not to put heavy workloads on etcd drives. k3s puts local-path volumes under `/var/lib/rancher/k3s/storage` on the same disk unless `--default-local-storage-path` moves them | On each VM run `fio --rw=write --ioengine=sync --fdatasync=1 --directory=<dir> --size=22m --bs=3200 --name=mytest`. The 99th percentile of fdatasync must be under 10 ms. Done on 29 November (#4): 5.4 to 6.2 ms on all four VMs, at night with no workload. Single writes took up to 100 to 200 ms. Run again in the daytime and under load in milestone 3 |
+| Memory | RabbitMQ recommends at least three times the WAL limit, and the default WAL limit is 512 MiB, about 1.6 GB per node. A k3s server with embedded etcd used about 1.6 GB in the k3s measurements | Lower the WAL limit, set memory limits on every pod, measure in week one. k3s alone measured on 29 November, see Memory estimate |
 | Synchronous replication with two copies | CloudNativePG recommends three instances for synchronous replication. With two, writes to the database pause while either PostgreSQL machine is down | Accepted. RabbitMQ holds the reports, and `watch` serves the last positions from memory |
 | Bastion as a single point | If the bastion is rebooted, dashboards, alerts, the load generator and the live bridge stop together. p. 7 asks the system to stay up "while any one of its machines is hard-rebooted", and whether the bastion counts is a reading of the brief | The load generator writes its list of accepted reports to disk as it goes. A laptop is ready to run the load generator. This covers both readings |
-| cloud-init data is not secret | The Waldur provider says `user_data` is stored unencrypted in Waldur's database and any process on the VM can read it from the metadata service. The k3s join token would sit there | Block pods from the metadata address with a network policy, or rotate the k3s token after the cluster is up |
+| cloud-init data is not secret | The Waldur provider says `user_data` is stored unencrypted in Waldur's database and any process on the VM can read it from the metadata service. The k3s join token would sit there | Done (#7): the token was rotated after the cluster was up, and the old token in the metadata gets 401. Blocking pods from the metadata address is optional (#16) |
+| Hard reboot of a k3s server | p. 7 asks the system to keep working while any one machine is hard-rebooted. Two of three etcd members keep a majority, but when the leader goes, the other two first elect a new one | Done on 29 November (#7): k3s-1 was reset with sysrq while k3s-2 created a ConfigMap every 0.7 s. 147 of 150 writes went through. Writes paused about 11 s (three timed out after 3 s each), k3s-1 came back by itself, and all three were Ready again. No workload yet, so measure again with the app in milestone 3 |
 | Backups inside the tenant | p. 7 asks for "a backup on a schedule". An earlier version of the brief asked for "a backup elsewhere". The dumps sit on another machine and another disk than the database, but in the same tenant | Accepted. If the whole tenant is lost, the backups go with it, and a rebuild from the repositories brings the system back without its data |
 | Gap while the app address moves | p. 7 asks the system to answer and take writes while any one machine is hard-rebooted, and says "a pause of seconds there is fine". An earlier version asked for writes "all the time". Requests to the app address fail until another machine takes it over | Measured 7.7 s with the watcher prototype during a hard reboot (#2). Measure it again under load on the real cluster. The load generator retries with the same key, and the SLO counts the gap |
+| One Traefik and one CoreDNS pod | k3s starts each with one pod. When a machine stays down, Kubernetes waits 5 minutes before it moves that machine's pods, so the app is down that long if its only Traefik pod was there. In the reboot test in #7 k3s-1 came back in seconds, so it did not show | 2 pods each on different machines (#17), and the watcher moves the address only to a machine whose Traefik answers (#18) |
 | Scope | p. 3 says the points are not on the UI | Mark the events, watch areas, the live/replay switch and the live bridge as stretch goals |
 
 ## Sources

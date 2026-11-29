@@ -15,3 +15,4 @@
 | 2026-11-28 | Umut | Updated the decisions for the new brief: demo on 14 December, a pause of seconds is fine during a reboot, no "backup elsewhere" | docs/decisions.md |
 | 2026-11-28 | Umut | Tested the moving app address with two VMs: a keepalived VIP does not work on ETAIS, a watcher that moves the floating IP does, with a 7.7 s gap during a hard reboot. Found that TalTech blocks ports 80 and 443 to floating IPs | #2 |
 | 2026-11-28 | Umut | Updated the app address and the machines in the READMEs of ingest, loadgen, tracker and watch | ingest 6896807, loadgen 2c35a8e, tracker 767bd19, watch 6cb9fc6 |
+| 2026-11-29 | Umut | Made the bastion and the three k3s machines with Terraform and cloud-init. Ran the fio disk test and a hard reboot test, rotated the k3s token and stored it as a CI variable | #4, #7 |
