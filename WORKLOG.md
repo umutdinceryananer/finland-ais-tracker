@@ -17,3 +17,4 @@
 | 2026-11-28 | Umut | Updated the app address and the machines in the READMEs of ingest, loadgen, tracker and watch | ingest 6896807, loadgen 2c35a8e, tracker 767bd19, watch 6cb9fc6 |
 | 2026-11-29 | Umut | Made the bastion and the three k3s machines with Terraform and cloud-init. Ran the fio disk test and a hard reboot test, rotated the k3s token and stored it as a CI variable | #4, #7 |
 | 2026-11-29 | Umut | Added the Terraform pipeline, and a timer on the bastion that keeps the pipeline's Waldur token alive | #5 |
+| 2026-11-29 | Umut | Checked internet access from the machines, measured the shared runner's address and chose a deploy runner on the bastion | #3, #8 |
