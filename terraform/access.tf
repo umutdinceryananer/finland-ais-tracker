@@ -3,8 +3,14 @@
 # reached through it.
 
 locals {
-  # For now only Umut's address on campus. Issue #6 adds TalTech, the VPN and our homes.
-  admin_cidrs = ["193.40.241.49/32"]
+  # Who may SSH to the bastion (#6). p. 7 allows TalTech, the VPN and the members' homes.
+  # docs/access.md says how a member is added.
+  admin = {
+    umut   = "193.40.241.49/32" # at home on the campus network
+    nastya = "203.0.113.11/32"  # at home
+  }
+  ssh  = { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 22, to_port = 22, description = "SSH" }
+  ping = { direction = "ingress", ethertype = "IPv4", protocol = "icmp", from_port = -1, to_port = -1, description = "ping" }
 
   # Every member's public key, one file each in ssh-keys/. Public keys are not secret.
   ssh_keys = [for f in sort(fileset("${path.module}/ssh-keys", "*.pub")) : trimspace(file("${path.module}/ssh-keys/${f}"))]
@@ -16,8 +22,14 @@ resource "waldur_openstack_security_group" "bastion" {
   description = "SSH and ping to the bastion from the admin addresses"
   tenant      = waldur_openstack_tenant.this.url
 
-  rules = flatten([for cidr in local.admin_cidrs : [
-    { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 22, to_port = 22, cidr = cidr, description = "SSH" },
-    { direction = "ingress", ethertype = "IPv4", protocol = "icmp", from_port = -1, to_port = -1, cidr = cidr, description = "ping" },
-  ]])
+  # Waldur returns the rules in its own order, and the provider compares them by position. So
+  # this list is in Waldur's order, and an apply that changes it ends with "Provider produced
+  # inconsistent result", although the rules in Waldur are right. Then put the list in the order
+  # that terraform state show waldur_openstack_security_group.bastion shows (docs/access.md).
+  rules = [
+    merge(local.ssh, { cidr = local.admin.umut }),
+    merge(local.ssh, { cidr = local.admin.nastya }),
+    merge(local.ping, { cidr = local.admin.nastya }),
+    merge(local.ping, { cidr = local.admin.umut }),
+  ]
 }
