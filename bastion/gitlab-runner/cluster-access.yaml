@@ -1,0 +1,32 @@
+# The deploy runner's account in the cluster (issue #19). It may change anything in the cluster,
+# because the infra pipeline installs parts for the whole cluster, like namespaces and operators
+# (#20). Its token is the Secret below, and deleting that Secret cancels the token at once.
+# The README says how the token gets to the bastion.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deploy-runner
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: deploy-runner
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: deploy-runner
+    namespace: kube-system
+---
+# A token that does not expire. Kubernetes fills in the token and the cluster's CA certificate.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deploy-runner-token
+  namespace: kube-system
+  annotations:
+    kubernetes.io/service-account.name: deploy-runner
+type: kubernetes.io/service-account-token

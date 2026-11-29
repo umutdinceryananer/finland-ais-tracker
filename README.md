@@ -63,6 +63,7 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 - `terraform/`, the tenant, the four machines with cloud-init, the addresses and the security groups
 - `.gitlab-ci.yml`, the Terraform pipeline. A merge request shows the plan, and a merge to main applies it unless it deletes something (#5)
 - `bastion/waldur-keepalive/`, keeps the pipeline's Waldur token alive from the bastion
+- `bastion/gitlab-runner/`, the deploy runner on the bastion and its account in the cluster (#19)
 - `WORKLOG.md`, the work log
 - The cluster add-ons and the five process documents, as the issues add them
 
