@@ -60,6 +60,10 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 - `poc/ais-probe/`, the tool that measured the Digitraffic feed on 5 November and made the recording
 - `poc/vip-test/`, the tools from the moving app address test on 28 November (#2)
 - `scripts/attach_floating_ip.py`, moves the app's floating IP to a machine's port with one Waldur API call
-- Terraform, the cluster add-ons, the work log and the five process documents, as the issues add them
+- `terraform/`, the tenant, the four machines with cloud-init, the addresses and the security groups
+- `.gitlab-ci.yml`, the Terraform pipeline. A merge request shows the plan, and a merge to main applies it unless it deletes something (#5)
+- `bastion/waldur-keepalive/`, keeps the pipeline's Waldur token alive from the bastion
+- `WORKLOG.md`, the work log
+- The cluster add-ons and the five process documents, as the issues add them
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY

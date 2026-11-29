@@ -1,0 +1,102 @@
+# Terraform for the tenant and the machines (issue #5).
+#
+# A merge request that changes terraform/ runs a plan, and the merge request page shows how many
+# resources it adds, changes and deletes. A merge to main applies the plan, but stops when the plan
+# would delete or replace anything. Then a member reads the job log and starts the manual job
+# apply-with-deletions.
+#
+# The tokens come from the masked CI variables TF_VAR_waldur_token and TF_VAR_k3s_token, see
+# docs/decisions.md. A saved plan holds them in plain text, so the plan file is never kept as an
+# artifact and is deleted at the end of every job. Only the counts go to the merge request.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - plan
+  - apply
+
+default:
+  image:
+    name: hashicorp/terraform:1.16.2 # the same version as on our laptops
+    entrypoint: [""]
+
+variables:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  # The jq program that counts what a plan does, in the format of GitLab's Terraform report.
+  # A replaced resource counts once as create and once as delete.
+  PLAN_SUMMARY: >-
+    [.resource_changes[]?.change.actions] | flatten | {
+      create: map(select(. == "create")) | length,
+      update: map(select(. == "update")) | length,
+      delete: map(select(. == "delete")) | length
+    }
+
+.terraform:
+  before_script:
+    - cd terraform
+    # The same GitLab-managed state as on our laptops, opened with the job's own token.
+    - export TF_HTTP_ADDRESS="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/tenant"
+    - export TF_HTTP_LOCK_ADDRESS="${TF_HTTP_ADDRESS}/lock" TF_HTTP_LOCK_METHOD=POST
+    - export TF_HTTP_UNLOCK_ADDRESS="${TF_HTTP_ADDRESS}/lock" TF_HTTP_UNLOCK_METHOD=DELETE
+    - export TF_HTTP_USERNAME=gitlab-ci-token TF_HTTP_PASSWORD="${CI_JOB_TOKEN}"
+    - apk add --no-cache jq > /dev/null
+    - terraform init
+  after_script:
+    - rm -f terraform/plan.tfplan
+
+.terraform-changes: &terraform-changes
+  - terraform/**/*
+  - .gitlab-ci.yml
+
+plan:
+  extends: .terraform
+  stage: plan
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *terraform-changes
+  script:
+    - terraform fmt -check -recursive
+    - terraform validate
+    - terraform plan -lock-timeout=5m -out=plan.tfplan
+    - terraform show -json plan.tfplan | jq "$PLAN_SUMMARY" > plan.json
+    - rm -f plan.tfplan
+    - cat plan.json
+  artifacts:
+    reports:
+      terraform: terraform/plan.json
+
+apply:
+  extends: .terraform
+  stage: apply
+  resource_group: terraform
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *terraform-changes
+  script:
+    - terraform plan -lock-timeout=5m -out=plan.tfplan
+    - terraform show -json plan.tfplan | jq "$PLAN_SUMMARY" > plan.json
+    - cat plan.json
+    - |
+      if [ "$(jq .delete plan.json)" -gt 0 ]; then
+        echo "The plan deletes or replaces resources, so nothing was applied."
+        echo "Read the plan above. If it is right, start the job apply-with-deletions."
+        exit 1
+      fi
+    - terraform apply -lock-timeout=5m plan.tfplan
+
+apply-with-deletions:
+  extends: .terraform
+  stage: apply
+  resource_group: terraform
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *terraform-changes
+      when: manual
+      allow_failure: true
+  script:
+    - terraform plan -lock-timeout=5m -out=plan.tfplan
+    - terraform apply -lock-timeout=5m plan.tfplan
