@@ -28,13 +28,15 @@ def run_replay(tmp_path, handler, items, rate=1000.0):
 
 def rows(tmp_path, name):
     with open(os.path.join(tmp_path, "run", name), encoding="utf-8") as f:
-        return [line.rstrip("\n").split("\t") for line in f][1:]
+        header, *lines = [line.rstrip("\n").split("\t") for line in f]
+    return [dict(zip(header, line)) for line in lines]
 
 
-def test_every_report_is_accepted_and_listed(tmp_path):
+def test_every_report_is_accepted_and_listed_by_its_key(tmp_path):
     stats = run_replay(tmp_path, lambda request: httpx.Response(202), reports(5))
     assert stats.accepted == 5 and stats.retries == 0
-    assert [row[0] for row in rows(tmp_path, "accepted.tsv")] == [r.id for r in reports(5)]
+    listed = [(row["mmsi"], row["time"], row["lat"], row["lon"]) for row in rows(tmp_path, "accepted.tsv")]
+    assert listed == [tuple(str(value) for value in r.key) for r in reports(5)]
 
 
 def test_a_report_without_2xx_is_sent_again_with_the_same_body(tmp_path):
@@ -53,7 +55,7 @@ def test_a_report_without_2xx_is_sent_again_with_the_same_body(tmp_path):
     stats = run_replay(tmp_path, handler, reports(3))
     assert stats.accepted == 3 and stats.retries == 6
     assert all(len(bodies) == 3 and bodies[0] == bodies[2] for bodies in seen.values())
-    assert [row[2] for row in rows(tmp_path, "accepted.tsv")] == ["3", "3", "3"]
+    assert [row["attempts"] for row in rows(tmp_path, "accepted.tsv")] == ["3", "3", "3"]
 
 
 def test_an_invalid_report_is_not_sent_again(tmp_path):
@@ -65,7 +67,7 @@ def test_an_invalid_report_is_not_sent_again(tmp_path):
 
     stats = run_replay(tmp_path, handler, reports(1))
     assert len(calls) == 1 and stats.rejected == 1 and stats.accepted == 0
-    assert rows(tmp_path, "rejected.tsv")[0][2] == "422"
+    assert rows(tmp_path, "rejected.tsv")[0]["status"] == "422"
 
 
 def test_keeps_the_stated_rate(tmp_path):

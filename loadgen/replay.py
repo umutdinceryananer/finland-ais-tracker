@@ -2,7 +2,7 @@
 
 Every report that ingest accepts with a 2xx goes into `accepted.tsv` as soon as the answer
 arrives, so the list survives a crash of the load generator. A report without a 2xx answer is sent
-again with the same body, so with the same id, until ingest accepts it. Only an answer that says
+again with the same body, so with the same key, until ingest accepts it. Only an answer that says
 the report itself is wrong, a 4xx other than 408 and 429, ends the retries. The report then goes
 into `rejected.tsv`.
 """
@@ -33,6 +33,14 @@ class Stats:
     paused_seconds: float = 0.0  # time the replay waited for ingest and did not catch up on
 
 
+KEY_COLUMNS = "mmsi\ttime\tlat\tlon"
+
+
+def key_columns(report: Report) -> str:
+    """The report's key as it was sent, one column each, so a test can compare it with the database."""
+    return "\t".join(str(value) for value in report.key)
+
+
 class Log:
     """The accepted.tsv and rejected.tsv of one run."""
 
@@ -40,18 +48,18 @@ class Log:
         os.makedirs(folder, exist_ok=True)
         self.folder = folder
         self._accepted = open(os.path.join(folder, "accepted.tsv"), "x", encoding="utf-8")
-        self._accepted.write("id\tnumber\tattempts\taccepted_at_ms\n")
+        self._accepted.write(f"{KEY_COLUMNS}\tnumber\tattempts\taccepted_at_ms\n")
         self._rejected = open(os.path.join(folder, "rejected.tsv"), "x", encoding="utf-8")
-        self._rejected.write("id\tnumber\tstatus\tanswer\n")
+        self._rejected.write(f"{KEY_COLUMNS}\tnumber\tstatus\tanswer\n")
         self.sync()
 
     def accepted(self, report: Report, attempts: int) -> None:
-        self._accepted.write(f"{report.id}\t{report.number}\t{attempts}\t{time.time_ns() // 1_000_000}\n")
+        self._accepted.write(f"{key_columns(report)}\t{report.number}\t{attempts}\t{time.time_ns() // 1_000_000}\n")
         self._accepted.flush()
 
     def rejected(self, report: Report, status: int, answer: str) -> None:
         answer = " ".join(answer.split())[:200]
-        self._rejected.write(f"{report.id}\t{report.number}\t{status}\t{answer}\n")
+        self._rejected.write(f"{key_columns(report)}\t{report.number}\t{status}\t{answer}\n")
         self._rejected.flush()
 
     def sync(self) -> None:

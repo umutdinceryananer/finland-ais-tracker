@@ -76,18 +76,20 @@ Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--mi
 - Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped.
 - Each message as it was recorded, plus the `mmsi` from the topic. That is the format ingest takes, see its README.
 - The recording is moved in time, so that its first report is now. All reports move by the same amount, so the map looks live and the 7 day retention keeps them. The recording averages 41 reports per second, so at 50 per second the replay runs about 1.2 times faster, and the report times run ahead of the clock by about 12 minutes per hour. `--original-time` sends the times of 5 November instead.
-- 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway, and tracker must save each of them once.
+- 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway.
+  - 4,471 of them also have the same position. They are copies, as if two stations heard one ship, and tracker saves each of them once.
+  - 6,348 of them, from 157 ships, have another position. Most are less than 10 m from the earlier one. 295 are from one MMSI, 230991670, that is sent from two places 110 to 118 km apart. These are reports of their own, and tracker saves every one of them. That is why tracker's key is the ship, the time and the position (infra #10). With the ship and the time alone, these reports would be accepted and then lost.
 
 ## What it writes
 
 Each run gets a folder `runs/<UTC start time>/` with two lists:
 
-- `accepted.tsv` holds every report that ingest answered with a 2xx. A report is written as soon as the answer arrives, and the list is pushed to the disk every 10 seconds. The columns are the report id `<mmsi>:<time>`, its number in the recording, the number of attempts, and when it was accepted, in epoch milliseconds. After a test, every id in this list must be in the database.
+- `accepted.tsv` holds every report that ingest answered with a 2xx. A report is written as soon as the answer arrives, and the list is pushed to the disk every 10 seconds. The first four columns are the report's key as it was sent, `mmsi`, `time`, `lat` and `lon`. Then come its number in the recording, the number of attempts, and when it was accepted, in epoch milliseconds. After a test, every key in this list must be in the database exactly once. A copy is in the list twice, but in the database once.
 - `rejected.tsv` holds the reports that ingest answered with a 4xx other than 408 and 429, which means the report itself is wrong. They are not sent again.
 
 ## Retries
 
-A report gets no 2xx when ingest answers with a 5xx, 408 or 429, when the answer times out, or when there is no connection. Then it is sent again with the same body, so with the same id. The first retry comes after 0.5 s, then after 1, 2 and 4 s, and then every 10 s, until ingest accepts the report.
+A report gets no 2xx when ingest answers with a 5xx, 408 or 429, when the answer times out, or when there is no connection. Then it is sent again with the same body, so with the same key. The first retry comes after 0.5 s, then after 1, 2 and 4 s, and then every 10 s, until ingest accepts the report.
 
 While ingest is down, at most 200 reports wait for an answer (`--max-in-flight`), and the replay pauses. `behind` shows how late the next report is. When ingest is back, the waiting reports go through at once, and then the replay goes on at the stated rate instead of catching up in a burst. No report is skipped, the replay just takes longer. `paused` shows how long it waited in total.
 

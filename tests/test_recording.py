@@ -35,7 +35,15 @@ def test_reads_only_positions_in_order_and_adds_the_mmsi(folder):
     reports = list(recording.read(folder))
     assert [r.number for r in reports] == [0, 1]
     assert reports[0].body == {"time": 1000, "lat": 60.1, "lon": 24.9, "sog": 0.0, "mmsi": 230025040}
-    assert [r.id for r in reports] == ["230025040:1000", "265123000:1005"]
+    assert [r.key for r in reports] == [(230025040, 1000, 60.1, 24.9), (265123000, 1005, 59.4, 24.7)]
+
+
+def test_the_key_is_the_ship_the_time_and_the_position():
+    report = recording.Report(0, {"mmsi": 230991670, "time": 1000, "lat": 60.151163, "lon": 24.92127})
+    copy = recording.Report(1, dict(report.body))
+    elsewhere = recording.Report(2, {**report.body, "lat": 60.461905, "lon": 26.962425})
+    assert copy.key == report.key  # an exact copy is saved once
+    assert elsewhere.key != report.key  # same ship and time, another position: a report of its own
 
 
 def test_moves_every_time_by_the_same_shift(folder):

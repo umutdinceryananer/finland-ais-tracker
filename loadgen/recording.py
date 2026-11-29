@@ -19,9 +19,13 @@ class Report:
     body: dict  # what is sent to ingest: the recorded message plus the mmsi from the topic
 
     @property
-    def id(self) -> str:
-        """The id ingest gives the report, so the tracker can save it once."""
-        return f"{self.body['mmsi']}:{self.body['time']}"
+    def key(self) -> tuple:
+        """What tracker saves the report once by: the ship, the time and the position (infra #10).
+
+        A report with the same ship and time as another one but another position is a different
+        report, and both are saved. The README says how often the recording has them.
+        """
+        return (self.body["mmsi"], self.body["time"], self.body["lat"], self.body["lon"])
 
 
 def parts(folder: str) -> list[str]:
