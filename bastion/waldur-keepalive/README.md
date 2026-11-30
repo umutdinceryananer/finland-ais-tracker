@@ -1,8 +1,8 @@
 # waldur-keepalive
 
-Keeps one member's Waldur API token alive, so that the Terraform pipeline (#5) can use it. An ETAIS token dies after one hour without use, and every request after half that time renews it. A systemd timer on the bastion makes one request every 10 minutes.
+Keeps one member's Waldur API token alive, so that the Terraform pipeline (#5) can use it. A systemd timer on the bastion makes one request every 10 minutes. A token dies when it is not used for its lifetime, and a request after half that time renews it.
 
-We cannot make the token live longer ourselves: ETAIS asks for a step-up login to change the lifetime, and a MyAccessID account cannot do one (29 November 2026). Only ETAIS support can change it. The watcher from #18 will take over this job.
+Since 30 November the timer is only a backup. Umut's token used to live one hour, and we cannot change the lifetime ourselves: ETAIS asks for a step-up login, and a MyAccessID account cannot do one. ETAIS support set it to 30 days on request, so the token lasts past the demo even without the timer. Personal access tokens need the same step-up, so they are not possible yet.
 
 The same token is in three places, because Waldur gives each user one token:
 
@@ -10,7 +10,7 @@ The same token is in three places, because Waldur gives each user one token:
 - the masked CI variable `TF_VAR_waldur_token`
 - `/etc/waldur/token` on the bastion, readable only by root
 
-If the bastion is off for more than an hour, the token dies. Then the pipeline fails with `401 Invalid token`.
+The token is also the member's browser session on minu.etais.ee, so it dies when they log out of the portal. Closing the tab does not log out. Then the pipeline fails with `401 Invalid token`, and a member puts in a new token as below.
 
 ## Install
 
@@ -25,7 +25,7 @@ ssh ubuntu@193.40.156.144 'sudo install -m 755 /tmp/waldur-keepalive /usr/local/
 
 ## Put in a new token
 
-When the token died, take a new one from the API token page of your profile on minu.etais.ee. Any project administrator can use their own token instead. Then:
+When the token died, log in to minu.etais.ee again and take the new one from the API token page of your profile. Any project administrator can use their own token instead. ETAIS sets the lifetime per account and changed only Umut's, so another member's token may live only an hour, and then the timer matters again. Then:
 
 1. Paste it into `terraform/waldur.auto.tfvars`.
 2. Copy it to the bastion. This reads it from the file and does not print it:
