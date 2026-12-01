@@ -1,0 +1,43 @@
+# RabbitMQ between ingest and tracker (issue #21). Three pods, one on each machine, each on that
+# machine's own disk through local-path. ingest declares its queue as a quorum queue, and the
+# vhosts make quorum the default for every other queue, so each queue keeps a copy on every pod.
+# While one machine is hard-rebooted, the other two copies are a majority, so publishing with
+# confirms goes on.
+#
+# The operator in ../rabbitmq-operator/ turns this into the StatefulSet rabbitmq-server and the
+# Service rabbitmq, inside the cluster only. The vhosts production and staging, their users and
+# the Secret rabbitmq in each of those namespaces come from scripts/rabbitmq_users.sh. How to open
+# the management UI is in docs/access.md.
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbitmq
+  namespace: data
+spec:
+  replicas: 3
+  # The version that operator v2.23.3 picks by itself, pinned so that it changes only here.
+  image: rabbitmq:4.3.4-management
+  persistence:
+    storageClassName: local-path
+    storage: 5Gi
+  # The operator asks for 1 CPU and 2 GiB per pod by default, which leaves no room for the rest on
+  # our machines. RabbitMQ sets its memory alarm from the limit, so the request is the same.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 640Mi
+    limits:
+      memory: 640Mi
+  rabbitmq:
+    # A quorum queue keeps its write-ahead log in memory up to this size. The default 512 MiB
+    # would need about 1.6 GB per pod.
+    additionalConfig: |
+      raft.wal_max_size_bytes = 67108864
+  # One pod per machine. A pod whose machine is down waits for it, because its disk is there.
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: rabbitmq
+          topologyKey: kubernetes.io/hostname

@@ -81,3 +81,20 @@ Set up on 29 November (#20). Umut signed his own certificate as root on k3s-1. W
 ### Taking it away
 
 Take the member off `cluster/members.yaml` in a merge request. Their rights end as soon as the list is applied. Their certificate can still log in until 31 December, but may do nothing.
+
+## RabbitMQ
+
+The management UI and AMQP have no address outside the cluster (#21). With the cluster tunnel open, forward the UI to your laptop and open http://localhost:15672:
+
+```
+kubectl -n data port-forward svc/rabbitmq 15672
+```
+
+The admin user is the operator's own, in the Secret `rabbitmq-default-user`. These print its name and password in your terminal:
+
+```
+kubectl -n data get secret rabbitmq-default-user -o jsonpath='{.data.username}' | base64 -d
+kubectl -n data get secret rabbitmq-default-user -o jsonpath='{.data.password}' | base64 -d
+```
+
+The services do not use it. Each of `production` and `staging` has its own vhost and user, and a service there reads its address from the Secret `rabbitmq` with `envFrom`, as `RABBITMQ_URL`. The passwords are the hidden CI variables `RABBITMQ_PRODUCTION_PASSWORD` and `RABBITMQ_STAGING_PASSWORD`, and `scripts/rabbitmq_users.sh` puts them into RabbitMQ and the Secrets. To change one, overwrite the variable and retry the last `cluster` job on main, then restart that namespace's services.
