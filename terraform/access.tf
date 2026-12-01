@@ -33,3 +33,16 @@ resource "waldur_openstack_security_group" "bastion" {
     merge(local.ping, { cidr = local.admin.umut }),
   ]
 }
+
+# The app's port on the three k3s machines (#17). TalTech drops TCP 80 and 443 to our floating
+# IPs, so the app is served on 8443 (#2). The app is public, so 8443 is open to everyone, which
+# the team agreed on first. On the machines only Traefik answers on 8443 (cluster/traefik.yaml).
+resource "waldur_openstack_security_group" "app" {
+  name        = "app"
+  description = "HTTPS to the app on 8443 from anywhere"
+  tenant      = waldur_openstack_tenant.this.url
+
+  rules = [
+    { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 8443, to_port = 8443, cidr = "0.0.0.0/0", description = "app HTTPS" },
+  ]
+}

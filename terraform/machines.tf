@@ -105,9 +105,11 @@ resource "waldur_openstack_instance" "k3s_first" {
     subnet = data.waldur_openstack_subnet.internal.url
   }]
 
-  # No public address and no group of its own: the default group lets the machines and the bastion
-  # reach each other, and nothing from outside reaches them. The app port comes with the ingress.
+  # No public address of its own. The default group lets the machines and the bastion reach each
+  # other, and the group app lets everyone reach the app on 8443 (#17). Nothing else from outside
+  # reaches the machine. A change here updates the machine's ports in place.
   security_groups = [
+    { url = waldur_openstack_security_group.app.url },
     { url = data.waldur_openstack_security_group.default.url },
   ]
 
@@ -144,6 +146,7 @@ resource "waldur_openstack_instance" "k3s_join" {
   }]
 
   security_groups = [
+    { url = waldur_openstack_security_group.app.url },
     { url = data.waldur_openstack_security_group.default.url },
   ]
 
