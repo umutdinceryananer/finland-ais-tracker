@@ -41,15 +41,16 @@ resource "waldur_openstack_security_group" "bastion" {
 locals {
   # Every IPv4 block that the RIPE database lists for TalTech (ORG-TALT1-RIPE), read on
   # 2 December 2026. 193.40.240.0/20 is the main campus, 193.40.156.0/22 is TalTech Cloud.
+  # In the order Waldur returns the rules, see below.
   taltech = [
     "193.40.13.80/28",
     "193.40.102.0/24",
     "193.40.156.0/22",
     "193.40.160.128/26",
-    "193.40.164.0/28",
     "193.40.183.192/28",
     "193.40.231.0/24",
     "193.40.240.0/20",
+    "193.40.164.0/28",
   ]
 }
 
