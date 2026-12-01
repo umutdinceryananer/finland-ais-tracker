@@ -35,14 +35,34 @@ resource "waldur_openstack_security_group" "bastion" {
 }
 
 # The app's port on the three k3s machines (#17). TalTech drops TCP 80 and 443 to our floating
-# IPs, so the app is served on 8443 (#2). The app is public, so 8443 is open to everyone, which
-# the team agreed on first. On the machines only Traefik answers on 8443 (cluster/traefik.yaml).
+# IPs, so the app is served on 8443 (#2). 8443 is open only to TalTech's networks, as Umut decided
+# on 2 December: the campus, the dormitories and TalTech Cloud, where the bastion is. On the
+# machines only Traefik answers on 8443 (cluster/traefik.yaml).
+locals {
+  # Every IPv4 block that the RIPE database lists for TalTech (ORG-TALT1-RIPE), read on
+  # 2 December 2026. 193.40.240.0/20 is the main campus, 193.40.156.0/22 is TalTech Cloud.
+  taltech = [
+    "193.40.13.80/28",
+    "193.40.102.0/24",
+    "193.40.156.0/22",
+    "193.40.160.128/26",
+    "193.40.164.0/28",
+    "193.40.183.192/28",
+    "193.40.231.0/24",
+    "193.40.240.0/20",
+  ]
+}
+
 resource "waldur_openstack_security_group" "app" {
   name        = "app"
-  description = "HTTPS to the app on 8443 from anywhere"
+  description = "HTTPS to the app on 8443 from TalTech"
   tenant      = waldur_openstack_tenant.this.url
 
+  # Waldur may return these in another order, as with the bastion's rules. If an apply ends with
+  # "Provider produced inconsistent result", put local.taltech in the order that
+  # terraform state show waldur_openstack_security_group.app shows.
   rules = [
-    { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 8443, to_port = 8443, cidr = "0.0.0.0/0", description = "app HTTPS" },
+    for cidr in local.taltech :
+    { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 8443, to_port = 8443, cidr = cidr, description = "app HTTPS from TalTech" }
   ]
 }
