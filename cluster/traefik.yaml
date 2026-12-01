@@ -1,0 +1,39 @@
+# Traefik, which k3s installs, set up for the app (issue #17). k3s merges these values into its
+# own. Without them Traefik runs as one pod and serves HTTPS on 443, which TalTech drops before it
+# reaches our machines (#2).
+#
+# One Traefik pod runs on every machine, and a machine passes what reaches it on 8443 only to its
+# own pod (externalTrafficPolicy: Local). So a machine that goes down takes only its own pod with
+# it. With the default policy the other machines would still send part of the requests to the
+# dead pod until Kubernetes notices that the machine is gone. The watcher (#18) keeps the app
+# address on a machine whose Traefik answers.
+#
+# HTTPS uses the certificate in the Secret app-tls, which cert-manager gets and renews (tls/).
+# It is Traefik's default certificate, so an Ingress needs no tls section.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    deployment:
+      kind: DaemonSet
+    service:
+      spec:
+        externalTrafficPolicy: Local
+    ports:
+      websecure:
+        exposedPort: 8443
+    tlsStore:
+      default:
+        defaultCertificate:
+          secretName: app-tls
+    # Measured on 1 December, before any app: 22 MiB right after a start, and 128 MiB for the
+    # single pod that k3s had started two days before.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

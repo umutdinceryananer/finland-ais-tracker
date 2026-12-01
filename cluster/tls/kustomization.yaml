@@ -1,0 +1,10 @@
+# The app's HTTPS certificate (issue #17). These need cert-manager's CRDs and webhook, which
+# ../cert-manager.yaml installs, so the job "cluster" in .gitlab-ci.yml applies this folder after
+# ../ and tries again until cert-manager answers:
+#
+#   kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/tls/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - issuers.yaml
+  - certificate.yaml

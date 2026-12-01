@@ -102,11 +102,11 @@ apply-with-deletions:
     - terraform plan -lock-timeout=5m -out=plan.tfplan
     - terraform apply -lock-timeout=5m plan.tfplan
 
-# The cluster's own parts in cluster/ (issue #20): namespaces, limits and the deploy accounts, and
-# later the add-ons. A merge to main that changes cluster/ applies it. The job runs on the deploy
-# runner on the bastion (#19), the only place that reaches the cluster API, with the runner's own
-# account. A merge request cannot reach that runner, so a reviewer reads the YAML; the log of this
-# job shows what changed.
+# The cluster's own parts in cluster/ (issue #20): namespaces, limits, the deploy accounts and the
+# add-ons, like Traefik's settings and cert-manager (#17). A merge to main that changes cluster/
+# applies it. The job runs on the deploy runner on the bastion (#19), the only place that reaches
+# the cluster API, with the runner's own account. A merge request cannot reach that runner, so a
+# reviewer reads the YAML; the log of this job shows what changed.
 cluster:
   stage: cluster
   tags: [deploy]
@@ -121,3 +121,18 @@ cluster:
     # objects in a namespace that this same change adds, and apply catches every real error.
     - kubectl diff --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/ || true
     - kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/
+    # cert-manager's Cloudflare token (#17), from the masked and protected CI variable
+    # CLOUDFLARE_API_TOKEN. It goes through pipes, so it never shows on a command line. Without
+    # the variable the Secret stays as it is.
+    - |
+      if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+        printf '%s' "$CLOUDFLARE_API_TOKEN" |
+          kubectl -n cert-manager create secret generic cloudflare-api-token --from-file=api-token=/dev/stdin --dry-run=client -o yaml |
+          kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -f -
+      else
+        echo "CLOUDFLARE_API_TOKEN is not set, so the Secret cloudflare-api-token stays as it is."
+      fi
+    # The issuers and the certificate need cert-manager's CRDs and webhook. On the first run the
+    # apply above has only started to install cert-manager, so this tries again for 5 minutes.
+    - kubectl diff --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/tls/ || true
+    - timeout 300 sh -c 'until kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/tls/; do sleep 15; done'

@@ -1,0 +1,17 @@
+# The app's certificate, for the production name and the staging name. Both names have an A
+# record in Cloudflare to the app's floating IP (docs/decisions.md, HTTPS name). The Secret app-tls
+# is Traefik's default certificate (../traefik.yaml), so the services' Ingresses need no tls
+# section. cert-manager renews it 30 days before it expires.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: app
+  namespace: kube-system
+spec:
+  secretName: app-tls
+  dnsNames:
+    - ships.yananer.dev
+    - staging.ships.yananer.dev
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt

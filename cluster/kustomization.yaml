@@ -13,3 +13,6 @@ resources:
   - deploy-runner.yaml
   - deploy-accounts.yaml
   - members.yaml
+  - traefik.yaml
+  - coredns.yaml
+  - cert-manager.yaml
