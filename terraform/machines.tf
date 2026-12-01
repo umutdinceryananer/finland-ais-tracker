@@ -106,8 +106,8 @@ resource "waldur_openstack_instance" "k3s_first" {
   }]
 
   # No public address of its own. The default group lets the machines and the bastion reach each
-  # other, and the group app lets everyone reach the app on 8443 (#17). Nothing else from outside
-  # reaches the machine. A change here updates the machine's ports in place.
+  # other, and the group app lets TalTech's networks reach the app on 8443 (#17). Nothing else
+  # from outside reaches the machine. A change here updates the machine's ports in place.
   security_groups = [
     { url = waldur_openstack_security_group.app.url },
     { url = data.waldur_openstack_security_group.default.url },
