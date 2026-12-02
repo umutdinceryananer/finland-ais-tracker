@@ -6,8 +6,10 @@ locals {
   # Who may SSH to the bastion (#6). p. 7 allows TalTech, the VPN and the members' homes.
   # docs/access.md says how a member is added.
   admin = {
-    umut   = "193.40.241.49/32" # at home on the campus network
-    nastya = "203.0.113.11/32"  # at home
+    umut = "193.40.240.0/20" # TalTech's main campus with the dormitories, where Umut lives
+    # The campus network gives Umut a new address now and then (193.40.241.49 until 2 December,
+    # then 193.40.250.230), so his rules take the whole block that RIPE lists for the main campus.
+    nastya = "203.0.113.11/32" # at home
   }
   ssh  = { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 22, to_port = 22, description = "SSH" }
   ping = { direction = "ingress", ethertype = "IPv4", protocol = "icmp", from_port = -1, to_port = -1, description = "ping" }
@@ -43,14 +45,14 @@ locals {
   # 2 December 2026. 193.40.240.0/20 is the main campus, 193.40.156.0/22 is TalTech Cloud.
   # In the order Waldur returns the rules, see below.
   taltech = [
-    "193.40.13.80/28",
-    "193.40.102.0/24",
-    "193.40.156.0/22",
     "193.40.160.128/26",
-    "193.40.183.192/28",
-    "193.40.231.0/24",
     "193.40.240.0/20",
     "193.40.164.0/28",
+    "193.40.13.80/28",
+    "193.40.102.0/24",
+    "193.40.231.0/24",
+    "193.40.183.192/28",
+    "193.40.156.0/22",
   ]
 }
 
@@ -59,8 +61,12 @@ resource "waldur_openstack_security_group" "app" {
   description = "HTTPS to the app on 8443 from TalTech"
   tenant      = waldur_openstack_tenant.this.url
 
-  # Waldur may return these in another order, as with the bastion's rules. If an apply ends with
-  # "Provider produced inconsistent result", put local.taltech in the order that
+  # Waldur returns these in an order of its own, and the order can change by itself: on
+  # 2 December it changed twice within hours, with the same rule ids. The provider compares the
+  # rules by position, so a plan then wants to update the group although the rules are the same.
+  # Do not apply such a plan, because Waldur then sets every rule again. Put local.taltech in the
+  # order of the values on the left of the plan's arrows instead. After an apply that ends with
+  # "Provider produced inconsistent result", use the order that
   # terraform state show waldur_openstack_security_group.app shows.
   rules = [
     for cidr in local.taltech :
