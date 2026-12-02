@@ -1,6 +1,6 @@
 # ci
 
-The shared build and deploy of the services (#23). Each service's pipeline includes `service.yml`, so all three build and deploy the same way, and the cluster details stay in this one place. `example/` is a small service that uses it, with every file a service needs. Copy from it.
+The shared build and deploy of the services (#23). Each service's pipeline includes `service.yml`, so all three build and deploy the same way, and the cluster details stay in this one place. `example/` is a small service that uses it, with every file a service needs. Copy from it. The same service is the project [iti8801-rebased-example](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-example), whose pipelines show each step of the template at work.
 
 ## What it does
 

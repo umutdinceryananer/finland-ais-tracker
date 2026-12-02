@@ -4,7 +4,7 @@ The deploy runner (#19). The deploy jobs of all five repos run here, on the bast
 
 | | |
 |---|---|
-| Runner | #3735 in the infra project, also enabled in ingest, tracker, watch and loadgen, and locked to these five |
+| Runner | #3735 in the infra project, also enabled in ingest, tracker, watch, loadgen and example, and locked to these six. example holds the example service of `ci/README.md` (#23) |
 | Takes | only jobs with the tag `deploy`, and only from protected branches and tags, which are `main` and `v*` |
 | Runs them | with the shell executor, on the bastion as the user `gitlab-runner`, one job at a time, at most an hour each |
 | Cluster access | the ServiceAccount `kube-system/deploy-runner`, which may change anything in the cluster (`cluster/deploy-runner.yaml`). Only the job for `cluster/` uses it. A service deploy uses the account `deploy` in `staging` or `production`, which may change only that namespace (`cluster/deploy-accounts.yaml`, #20) |
@@ -46,7 +46,7 @@ From the `infra` directory, on a network that may SSH to the bastion. A rebuilt 
    read -rs -p 'Runner token: ' t; echo; printf '%s' "$t" |
      ssh ubuntu@193.40.156.144 "sudo sh -c 'CI_SERVER_TOKEN=\$(cat) gitlab-runner register --non-interactive --url https://gitlab.cs.taltech.ee --executor shell --name bastion-deploy'"; unset t
    ```
-3. Enable it in ingest, tracker, watch and loadgen: in each, Settings, CI/CD, Runners, Other available project runners. Then lock it in the infra project, Settings, CI/CD, Runners, edit the runner, Lock to current projects.
+3. Enable it in ingest, tracker, watch, loadgen and example: in each, Settings, CI/CD, Runners, Other available project runners. Then lock it in the infra project, Settings, CI/CD, Runners, edit the runner, Lock to current projects.
 4. Give it cluster access. The first command makes the runner's account and its token on k3s-1. The job for `cluster/` keeps the account in place later, but it needs the account to run, so the first time is by hand. The second command makes the kubeconfig there with `kubeconfig.sh` and writes it on the bastion, without printing it:
    ```
    ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 'sudo k3s kubectl apply -f -' < cluster/deploy-runner.yaml
