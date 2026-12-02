@@ -1,0 +1,182 @@
+# The shared build and deploy of a service (issue #23). A service's .gitlab-ci.yml includes it,
+# and ci/README.md says what the service puts next to it:
+#
+#   include:
+#     - project: umutya/iti8801-rebased-infra
+#       ref: main
+#       file: ci/service.yml
+#
+# It adds three jobs:
+#
+#   build              on main: builds the image on the shared runner and pushes it to the
+#                      project's registry, tagged with the commit
+#   deploy-staging     on main, after the build and the service's tests: deploys that image to
+#                      the namespace staging
+#   deploy-production  on a tag v*: deploys the image of the tag's commit to production, without
+#                      building again
+#
+# The deploy jobs run on the deploy runner on the bastion (#19), with the account deploy of their
+# namespace (#20). A deploy runs the service's migration Job first, if it has one, then applies
+# deploy/<environment>/ and waits until the new pods are ready. A failing migration or rollout
+# fails the job, and the old version keeps running. docs/deploy.md says how to roll back.
+
+variables:
+  # Where the Dockerfile and deploy/ are, if not at the top of the repo.
+  SERVICE_DIR: "."
+  ROLLOUT_TIMEOUT: "300s"
+  MIGRATE_TIMEOUT_SECONDS: "600"
+
+build:
+  stage: build
+  # The shared runner allows Docker-in-Docker. buildah fails there, because the job may not make
+  # user namespaces (checked on 2 December).
+  image: docker:29.10.1-cli
+  services:
+    - docker:29.10.1-dind
+  variables:
+    DOCKER_TLS_CERTDIR: /certs
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - >
+      docker build --pull
+      --label "org.opencontainers.image.revision=$CI_COMMIT_SHA"
+      --label "org.opencontainers.image.source=$CI_PROJECT_URL"
+      -t "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA" "$SERVICE_DIR"
+    - docker push "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+
+.deploy:
+  stage: deploy
+  tags: [deploy]
+  script:
+    - |
+      set -eu
+      env=$CI_ENVIRONMENT_NAME
+      export KUBECONFIG="$HOME/.kube/$env"
+      image="$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+      pull_secret="registry-$CI_PROJECT_NAME"
+      echo "Deploying $image to $env as $(kubectl auth whoami -o jsonpath='{.status.userInfo.username}')"
+
+      # The cluster pulls the image with the project's deploy token gitlab-deploy-token, which
+      # GitLab hands to every job as CI_DEPLOY_USER and CI_DEPLOY_PASSWORD. Each service has its
+      # own Secret, because each token reads only its own project's registry. The password goes
+      # through printf and pipes only, so it never shows on a command line.
+      if [ -z "${CI_DEPLOY_PASSWORD:-}" ]; then
+        echo "The project has no deploy token named gitlab-deploy-token with read_registry, see ci/README.md."
+        exit 1
+      fi
+
+      # A tag deploys the image that main built for the same commit. Check that it exists, so a
+      # tag on a commit that main never built fails here and not after the rollout timeout.
+      repository=${CI_REGISTRY_IMAGE#*/}
+      registry_token=$(printf 'user = "%s:%s"\n' "$CI_DEPLOY_USER" "$CI_DEPLOY_PASSWORD" |
+        curl -fsS --config - "$CI_SERVER_URL/jwt/auth?service=container_registry&scope=repository:$repository:pull" |
+        python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+      if ! printf 'header = "Authorization: Bearer %s"\n' "$registry_token" |
+        curl -fsS -o /dev/null --head --config - \
+          -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+          "https://$CI_REGISTRY/v2/$repository/manifests/$CI_COMMIT_SHA"; then
+        echo "There is no image $image. Tag only commits whose pipeline on main has passed."
+        exit 1
+      fi
+
+      auth=$(printf '%s:%s' "$CI_DEPLOY_USER" "$CI_DEPLOY_PASSWORD" | base64 | tr -d '\n')
+      config=$(printf '{"auths":{"%s":{"auth":"%s"}}}' "$CI_REGISTRY" "$auth" | base64 | tr -d '\n')
+      kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -f - <<EOF
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: $pull_secret
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: $config
+      EOF
+
+      # Writes .ci-deploy/<folder>/, which takes deploy/<folder>/ and puts in the image of this
+      # commit for the name "app", the pull Secret and the namespace.
+      overlay() {
+        mkdir -p ".ci-deploy/$1"
+        cat > ".ci-deploy/$1/kustomization.yaml" <<EOF
+      apiVersion: kustomize.config.k8s.io/v1beta1
+      kind: Kustomization
+      namespace: $env
+      resources:
+        - ../../$SERVICE_DIR/deploy/$1
+      images:
+        - name: app
+          newName: $CI_REGISTRY_IMAGE
+          newTag: "$CI_COMMIT_SHA"
+      patches:
+        - target: {kind: Deployment}
+          patch: '[{"op": "add", "path": "/spec/template/spec/imagePullSecrets", "value": [{"name": "$pull_secret"}]}]'
+        - target: {kind: StatefulSet}
+          patch: '[{"op": "add", "path": "/spec/template/spec/imagePullSecrets", "value": [{"name": "$pull_secret"}]}]'
+        - target: {kind: Job}
+          patch: '[{"op": "add", "path": "/spec/template/spec/imagePullSecrets", "value": [{"name": "$pull_secret"}]}]'
+      EOF
+      }
+      apply() {
+        kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k ".ci-deploy/$1"
+      }
+
+      # 1. The migration, if the service has deploy/migrate/ with a Job. A Job cannot be changed,
+      #    so the last one is deleted first. Nothing else changes until it has succeeded.
+      if [ -d "$SERVICE_DIR/deploy/migrate" ]; then
+        overlay migrate
+        jobs=$(kubectl create --dry-run=client -o name -k .ci-deploy/migrate | grep '^job')
+        for job in $jobs; do kubectl delete "$job" --ignore-not-found --wait=true; done
+        apply migrate
+        for job in $jobs; do
+          end=$(( $(date +%s) + MIGRATE_TIMEOUT_SECONDS ))
+          while :; do
+            state=$(kubectl get "$job" -o jsonpath='{range .status.conditions[*]}{.type}={.status} {end}')
+            case "$state" in
+              *Complete=True*) break ;;
+              *Failed=True*)
+                kubectl logs "$job" --tail=50 || true
+                echo "The migration $job failed, so the old version keeps running."
+                exit 1 ;;
+            esac
+            if [ "$(date +%s)" -ge "$end" ]; then
+              kubectl logs "$job" --tail=50 || true
+              echo "The migration $job did not finish in $MIGRATE_TIMEOUT_SECONDS s, so the old version keeps running."
+              exit 1
+            fi
+            sleep 3
+          done
+          kubectl logs "$job" --tail=20 || true
+        done
+      fi
+
+      # 2. The service itself. Then wait until each workload's new pods are ready. If they are
+      #    not, put back the version before, so that the old pods keep running.
+      overlay "$env"
+      apply "$env"
+      for workload in $(kubectl create --dry-run=client -o name -k ".ci-deploy/$env" | grep -E '^(deployment|statefulset)'); do
+        if ! kubectl rollout status "$workload" --timeout="$ROLLOUT_TIMEOUT"; then
+          echo "$workload did not become ready. Putting back the version before it."
+          kubectl rollout undo "$workload" || true
+          kubectl rollout status "$workload" --timeout=120s || true
+          exit 1
+        fi
+      done
+      echo "$image runs in $env."
+
+deploy-staging:
+  extends: .deploy
+  environment:
+    name: staging
+    url: https://staging.ships.yananer.dev:8443
+  resource_group: staging
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy-production:
+  extends: .deploy
+  environment:
+    name: production
+    url: https://ships.yananer.dev:8443
+  resource_group: production
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v/

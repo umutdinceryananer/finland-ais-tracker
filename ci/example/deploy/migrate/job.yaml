@@ -1,0 +1,24 @@
+# A real service runs its migration tool here, with the same image as the service. The deploy
+# deletes the Job of the last deploy, starts this one and waits until it succeeds or fails.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: example-migrate
+spec:
+  # Run once. A failed migration fails the deploy, and the old version keeps running.
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: migrate
+          image: app
+          command: ["python", "-c", "print('The example has nothing to migrate.')"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
