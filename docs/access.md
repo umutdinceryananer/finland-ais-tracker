@@ -99,6 +99,14 @@ kubectl -n data get secret rabbitmq-default-user -o jsonpath='{.data.password}' 
 
 The services do not use it. Each of `production` and `staging` has its own vhost and user, and a service there reads its address from the Secret `rabbitmq` with `envFrom`, as `RABBITMQ_URL`. The passwords are the hidden CI variables `RABBITMQ_PRODUCTION_PASSWORD` and `RABBITMQ_STAGING_PASSWORD`, and `scripts/rabbitmq_users.sh` puts them into RabbitMQ and the Secrets. To change one, overwrite the variable and retry the last `cluster` job on main, then restart that namespace's services.
 
+A report that RabbitMQ gave up on, after 20 failed deliveries, waits in the queue `ais.reports.dead` of its vhost instead of being dropped (`scripts/rabbitmq_dead_letter.sh`). The queue should stay empty. This shows how many are there:
+
+```
+kubectl -n data exec rabbitmq-server-0 -c rabbitmq -- rabbitmqctl list_queues -p production name messages
+```
+
+In the management UI, under Queues and Streams, `ais.reports.dead` and Get messages show them, and the header `x-death` says why and from which queue. A report can be published again to the exchange `ais.reports` with the routing key `report`. tracker saves each report once, so a report that is already saved is not counted twice.
+
 ## PostgreSQL
 
 The database has no address outside the cluster either (#22). With the cluster tunnel open, a member opens `psql` as the superuser inside the primary:
