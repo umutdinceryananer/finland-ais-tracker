@@ -25,6 +25,14 @@ spec:
     ports:
       websecure:
         exposedPort: 8443
+        # Every request on 8443 goes through the retry middleware (traefik-retry.yaml).
+        http:
+          middlewares:
+            - kube-system-retry@kubernetescrd
+    # Give up connecting to a pod after 1 s, not 30 s, so that a pod on a machine that is down
+    # costs a request 1 s and a retry, not the request (traefik-retry.yaml).
+    additionalArguments:
+      - --serverstransport.forwardingtimeouts.dialtimeout=1s
     tlsStore:
       default:
         defaultCertificate:

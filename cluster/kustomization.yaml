@@ -14,6 +14,7 @@ resources:
   - deploy-accounts.yaml
   - members.yaml
   - traefik.yaml
+  - traefik-retry.yaml
   - coredns.yaml
   - cert-manager.yaml
   - cnpg.yaml
