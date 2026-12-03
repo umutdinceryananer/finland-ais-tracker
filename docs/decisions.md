@@ -36,7 +36,7 @@ Where this file and an older note disagree, this file is the current one.
 | Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. An agent in the cluster sends metrics and logs |
 | Alerts | A Discord channel, through a webhook |
 | Backups | A CronJob in the cluster takes a `pg_dump` of the database every hour and copies it over SSH to a separate Waldur volume attached to the bastion, so the dumps survive replacing the bastion VM. A restore uses the newest dump and loses at most the last hour of reports. S3 is not used, because the course gives the team only the tenant and p. 2 rules out other clouds. ETAIS snapshots are not used either. A snapshot makes a new image of the VM, and restoring one needs three times the disk free in the quota, while the machines use 140 of the 160 GB |
-| Load generator and live bridge | On the bastion, sending to the public app address |
+| Load generator and live bridge | On the bastion, sending to the public app address. The loadgen pipeline installs each commit of main into `/opt/loadgen` with the deploy runner, and the recording and the runs' lists lie in `/srv/loadgen`. Set up on 3 December (#28, iti8801-rebased-loadgen!3) |
 | Cost | The TalTech Cloud order form prices a tenant by its quota, €1.44 per core, €0.72 per GB of RAM and €0.0216 per GB of storage a month (read from the offering on 28 November). The full quota of 8 cores, 16 GB and 160 GB comes to €26.50 a month |
 
 ## Delivery
