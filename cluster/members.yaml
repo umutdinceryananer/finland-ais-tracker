@@ -15,3 +15,12 @@ subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: User
     name: umutya
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: anrozk
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: nikest
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: barisu

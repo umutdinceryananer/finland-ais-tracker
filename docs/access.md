@@ -8,7 +8,7 @@ Every member is a Maintainer in the five repos (#14). A Maintainer adds a new me
 
 ## Tenant and SSH
 
-Only the bastion takes SSH from outside, on 193.40.156.144, and only from the addresses in `terraform/access.tf` (#6). p. 7 allows TalTech, the VPN and the members' homes. The k3s machines are reached through the bastion. Everyone logs in as `ubuntu`, each with their own key. Umut and Nastya since 29 November.
+Only the bastion takes SSH from outside, on 193.40.156.144, and only from the addresses in `terraform/access.tf` (#6). p. 7 allows TalTech, the VPN and the members' homes. The k3s machines are reached through the bastion. Everyone logs in as `ubuntu`, each with their own key. Umut and Nastya since 29 November, Nikolai since 4 December with the one key on his GitLab profile that has not expired. Nikolai and Barış come in from the campus network, which `admin.umut` already allows, until they send their home addresses. Barış's key goes in once it is on his GitLab profile.
 
 The machines take the keys in `terraform/ssh-keys/` only when they are made. They ignore later cloud-init changes on purpose, so that a change never rebuilds a machine. So adding a member takes three steps:
 
@@ -33,7 +33,7 @@ The ETAIS project itself takes new members through an organization owner, a proj
 
 Every member has their own certificate for the cluster API. The API is not open to the internet: a member reaches it through an SSH tunnel to the bastion, so the new member needs SSH to the bastion first. The certificate only says who the member is. What they may do comes from the list in `cluster/members.yaml`, so taking a name off that list takes the rights away at once, even though the certificate stays valid until 31 December 2026.
 
-Set up on 29 November (#20). Umut signed his own certificate as root on k3s-1. When another member does steps 3 and 4 for the next member, two members will have done this access change.
+Set up on 29 November (#20). Umut signed his own certificate as root on k3s-1. When another member does steps 3 and 4 for the next member, two members will have done this access change. On 4 December all four members were put on `cluster/members.yaml`. A name on the list gives nothing until its member has a signed certificate.
 
 ### The new member
 
