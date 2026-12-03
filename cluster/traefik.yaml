@@ -29,6 +29,14 @@ spec:
         http:
           middlewares:
             - kube-system-retry@kubernetescrd
+        # A Traefik pod that is told to stop, as in a rollout, keeps taking new connections for
+        # 5 s. Until Kubernetes points its machine at the new pod, about a second, the machine still
+        # sends new connections to the old one. Without this they failed: in a rollout on
+        # 3 December a laptop got no answer once, and the watcher moved the app address. With it,
+        # a rollout dropped none (docs/decisions.md, Checked risks).
+        transport:
+          lifeCycle:
+            requestAcceptGraceTimeout: 5s
     # Give up connecting to a pod after 1 s, not 30 s, so that a pod on a machine that is down
     # costs a request 1 s and a retry, not the request (traefik-retry.yaml).
     additionalArguments:
