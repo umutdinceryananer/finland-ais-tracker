@@ -75,7 +75,7 @@ Send the same report twice. Start tracker first, so the exchange exists, then pu
 {"mmsi": 230123456, "time": 1730800000, "lat": 59.95, "lon": 24.9, "sog": 11.2, "cog": 90.5, "heading": 511}
 ```
 
-The log shows `saved` once and `duplicate` once. The same check through the queue:
+Start tracker with `LOG_LEVEL=DEBUG` and the log shows `saved` once and `duplicate` once. On Windows: `$env:LOG_LEVEL="DEBUG"; python -m tracker`. The same check through the queue:
 
 ```
 pytest
@@ -97,9 +97,13 @@ Both answers are 1.
 | `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` |
 | `DATABASE_URL` | `postgresql://postgres:tracker@localhost:5433/postgres` |
 | `PREFETCH` | `50` |
+| `DB_POOL_SIZE` | `5` |
 | `RETRY_SECONDS` | `1` |
+| `LOG_LEVEL` | `INFO` |
 
 The queue is the one ingest declares: exchange `ais.reports` (direct, durable), routing key `report`, quorum queue `ais.reports`, persistent JSON. `message_id` may be `<mmsi>:<time>`. That id leaves the position out, so tracker does not use it as the key.
+
+A query or a new connection gives up after 10 seconds. The message then goes back on the queue. `saved` and `duplicate` are written at DEBUG, so the usual log stays quiet at 50 reports a second.
 
 ## Tests
 

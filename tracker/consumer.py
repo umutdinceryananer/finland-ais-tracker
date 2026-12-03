@@ -8,7 +8,19 @@ import aio_pika
 import asyncpg
 from aio_pika import ExchangeType
 
-from .config import EXCHANGE, QUEUE, ROUTING_KEY, database_url, prefetch, rabbitmq_url, retry_seconds
+from .config import (
+    COMMAND_TIMEOUT,
+    CONNECT_TIMEOUT,
+    EXCHANGE,
+    QUEUE,
+    ROUTING_KEY,
+    database_url,
+    log_level,
+    pool_size,
+    prefetch,
+    rabbitmq_url,
+    retry_seconds,
+)
 from .store import InvalidReport, migrate, parse_report, save_report
 
 log = logging.getLogger("tracker")
@@ -37,8 +49,8 @@ async def handle_message(pool: asyncpg.Pool, message: aio_pika.IncomingMessage) 
     try:
         async with pool.acquire() as conn:
             inserted = await save_report(conn, report)
-    except Exception:
-        log.exception("database write failed, message will be redelivered")
+    except Exception as exc:
+        log.warning("database write failed, the message goes back on the queue: %r", exc)
         await asyncio.sleep(retry_seconds())
         await message.nack(requeue=True)
         return
@@ -47,9 +59,9 @@ async def handle_message(pool: asyncpg.Pool, message: aio_pika.IncomingMessage) 
     # and does not increment the counter.
     await message.ack()
     if inserted:
-        log.info("saved mmsi=%s time=%s", report["mmsi"], report["time"])
+        log.debug("saved mmsi=%s time=%s", report["mmsi"], report["time"])
     else:
-        log.info("duplicate mmsi=%s time=%s", report["mmsi"], report["time"])
+        log.debug("duplicate mmsi=%s time=%s", report["mmsi"], report["time"])
 
 
 async def _wait_for_stop() -> None:
@@ -71,13 +83,19 @@ async def _wait_for_stop() -> None:
 
 async def main() -> None:
     logging.basicConfig(
-        level=logging.INFO,
+        level=log_level(),
         format="%(asctime)s %(levelname)s %(message)s",
     )
     pool = None
     connection = None
     try:
-        pool = await asyncpg.create_pool(database_url(), min_size=1, max_size=max(prefetch(), 1))
+        pool = await asyncpg.create_pool(
+            database_url(),
+            min_size=1,
+            max_size=pool_size(),
+            timeout=CONNECT_TIMEOUT,
+            command_timeout=COMMAND_TIMEOUT,
+        )
         connection = await aio_pika.connect_robust(rabbitmq_url())
         async with pool.acquire() as conn:
             applied = await migrate(conn)

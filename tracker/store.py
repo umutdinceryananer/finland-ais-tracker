@@ -51,12 +51,16 @@ def parse_report(body: bytes) -> dict:
     if not (-90 <= report["lat"] <= 90 and -180 <= report["lon"] <= 180):
         raise InvalidReport("position is out of range")
 
-    for key in ("sog", "cog"):
+    ranges = {"sog": (0, 102.3), "cog": (0, 360)}
+    for key, (low, high) in ranges.items():
         if data.get(key) is not None:
             try:
-                report[key] = float(data[key])
+                value = float(data[key])
             except (TypeError, ValueError) as exc:
                 raise InvalidReport(f"{key} is not a number") from exc
+            if not low <= value <= high:
+                raise InvalidReport(f"{key} is out of range")
+            report[key] = value
     if data.get("heading") is not None:
         try:
             heading = int(data["heading"])

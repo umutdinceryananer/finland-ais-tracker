@@ -58,6 +58,15 @@ def test_parse_rejects_a_report_without_a_position():
         parse_report(b'{"mmsi": 230123456, "time": 1730800000}')
 
 
+def test_speed_and_course_use_the_same_ranges_as_ingest():
+    too_fast = json.dumps({**SAMPLE, "sog": 1e39}).encode()
+    bad_course = json.dumps({**SAMPLE, "cog": 360.1}).encode()
+    with pytest.raises(InvalidReport):
+        parse_report(too_fast)
+    with pytest.raises(InvalidReport):
+        parse_report(bad_course)
+
+
 def test_invalid_message_is_not_retried():
     message = FakeMessage(b"not json")
 

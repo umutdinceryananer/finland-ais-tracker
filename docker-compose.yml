@@ -4,7 +4,9 @@
 # Host port 5433 leaves a PostgreSQL already installed on 5432 alone.
 services:
   rabbitmq:
-    image: rabbitmq:4-management
+    # 4.3 or newer: a nack with requeue does not count towards the delivery limit,
+    # so a database outage does not drop reports. The cluster runs 4.3.
+    image: rabbitmq:4.3-management
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -15,7 +17,7 @@ services:
       retries: 20
 
   postgres:
-    image: postgres:17
+    image: postgres:18
     environment:
       POSTGRES_PASSWORD: tracker
     ports:
