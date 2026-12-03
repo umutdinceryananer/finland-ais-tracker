@@ -51,6 +51,15 @@ The full list, with the reasons and the sources, is in [docs/decisions.md](docs/
 
 Milestones and issues for all five repos live in the [infra repo](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/milestones). Pick an issue, and add a line to the work log for every piece of work.
 
+## How to work with it
+
+Everything here reaches the tenant through a pipeline on main, and a merge request shows what it would change first.
+
+- **Terraform**, `terraform/`: a merge request runs `terraform plan` and shows the counts on its page, with the full plan in the job log. A merge to main applies it, but stops when the plan would delete or replace something; then a member reads the plan and starts the job `apply-with-deletions`. To plan on a laptop, put the Waldur and k3s tokens into `terraform/waldur.auto.tfvars` and `terraform/k3s.auto.tfvars`, which git ignores, and run `terraform init` and `terraform plan` in `terraform/`.
+- **The cluster**, `cluster/`: a merge to main runs the job `cluster` on the deploy runner. It prints a diff, applies `cluster/` and then the folders that need CRDs from it, and sets up the users of RabbitMQ and PostgreSQL. By hand, through the tunnel in `docs/access.md`, the commands are the ones in that job.
+- **Checks**: `terraform fmt -check` and `terraform validate` in `terraform/`, `kubectl kustomize cluster/` for the manifests, and the plan on the merge request. The failure tests are in `poc/`, each with how it ran and what it showed, and their results are in `docs/decisions.md`.
+- **The services** deploy themselves with `ci/service.yml`. `ci/README.md` says how a service uses it, and `docs/deploy.md` how to deploy to production and roll back.
+
 ## In this repo
 
 - `docs/decisions.md`, every decision with its reason and sources
@@ -64,10 +73,13 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 - `.gitlab-ci.yml`, the Terraform pipeline. A merge request shows the plan, and a merge to main applies it unless it deletes something (#5)
 - `bastion/waldur-keepalive/`, keeps the pipeline's Waldur token alive from the bastion
 - `bastion/gitlab-runner/`, the deploy runner on the bastion and its account in the cluster (#19)
-- `cluster/`, the cluster's own parts: namespaces, limits, the deploy accounts and the members' rights. A merge to main applies it (#20)
-- `docs/access.md`, how a new member gets into the repos, the tenant and the cluster
+- `cluster/`, the cluster's own parts: namespaces, limits, the deploy accounts and the members' rights (#20), Traefik on 8443 and cert-manager with the app's certificate (#17), RabbitMQ (#21) and PostgreSQL (#22). A merge to main applies it
+- `scripts/rabbitmq_users.sh` and `scripts/postgres_users.sh`, the vhosts, roles and passwords of RabbitMQ and PostgreSQL, and the Secrets that give the services their addresses
+- `ci/`, the shared build and deploy that every service's pipeline includes, with an example service (#23)
+- `poc/rabbitmq-reboot-test/`, the test that hard-rebooted a machine while RabbitMQ took messages (#21)
+- `docs/access.md` and `docs/deploy.md`, two of the five process documents: how a member gets in, and how a service is deployed and rolled back
 - `scripts/sign-member.sh`, signs a member's certificate for the cluster
 - `WORKLOG.md`, the work log
-- The cluster add-ons and the five process documents, as the issues add them
+- The other three process documents, as the issues add them
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
