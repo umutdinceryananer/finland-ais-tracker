@@ -1,0 +1,27 @@
+# RabbitMQ and PostgreSQL for local development only.
+# AMQP on localhost:5672, management UI on http://localhost:15672 (guest / guest).
+# PostgreSQL on localhost:5433, user postgres, password tracker, database postgres.
+# Host port 5433 leaves a PostgreSQL already installed on 5432 alone.
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: tracker
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
