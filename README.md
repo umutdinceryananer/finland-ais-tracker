@@ -77,7 +77,7 @@ When it stops, it prints the totals of both. `--url` is ingest and `--read-url` 
 It runs on the bastion and sends to the app address, the way users reach the app, through Traefik on 8443 (infra #28).
 
 - The bastion needs one setup, as root: `ssh ubuntu@193.40.156.144 'sudo sh -s' < deploy/setup-bastion.sh`. It installs Python's `venv`, makes `/opt/loadgen` for the releases and `/srv/loadgen` for the recording and the runs, and adds the command `loadgen`.
-- Every merge to main runs the tests and then the job `install` on the deploy runner (`deploy/install.sh`). It puts that commit into `/opt/loadgen/releases/<commit>` with its own virtual environment, and points `/opt/loadgen/current` at it only once it works. The three newest releases stay, so going back is pointing `current` at an older one.
+- Every merge to main runs the tests and then the job `install` on the deploy runner (`deploy/install.sh`). It builds that commit in a folder of its own, `/opt/loadgen/releases/<commit>-<job>`, with its own virtual environment, and points `/opt/loadgen/current` at it only once it works. A failed install removes its folder and leaves the last release in use, and a retried job builds a new folder instead of replacing the one in use. The three newest releases stay, so going back is pointing `current` at an older one.
 - The recording is not in git. It lies in `/srv/loadgen/recording`, copied there by hand with `scp`. Check that the parts arrived whole with `sha256sum`.
 
 To run it, SSH to the bastion and start it from `/srv/loadgen`, so that the lists of the run go to `/srv/loadgen/runs`:
