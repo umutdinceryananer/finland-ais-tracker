@@ -4,7 +4,7 @@ Keeps the app address on a machine that answers (#18). The app's floating IP, 19
 
 | | |
 |---|---|
-| Checks | Four times a second the holder, once a second the others: an HTTPS request for `ships.yananer.dev` to the machine's Traefik on its internal address and port 8443. Any HTTP answer counts, so a machine is healthy when its Traefik answers, not when SSH does |
+| Checks | Four times a second the holder, once a second the others: an HTTPS request to the machine's Traefik on its internal address and port 8443, with the TLS name `ships.yananer.dev` and no Host header. Traefik answers it itself with 400 and never passes it on to the app, so a pod on a machine that is down cannot fail the check of a healthy machine. Any HTTP answer counts, so a machine is healthy when its Traefik answers, not when SSH does |
 | Moves | After three failed checks in a row, about 1 s, to the healthy machine with the longest run of good checks. Then it waits until Waldur has moved the address, about 4 s, before it would move it again. The address does not go back when the old machine returns |
 | Token | The Waldur token in `/etc/waldur/token`, the same one that `bastion/waldur-keepalive/` keeps alive. Every 10 minutes it makes one request of its own |
 | Alerts | To Discord through the webhook in `/etc/watcher/discord-webhook`: when Waldur refuses the token, when it moves the address or cannot, and when no machine is healthy. The same failure is posted once in 5 minutes. Without a webhook the alerts go only to the journal |

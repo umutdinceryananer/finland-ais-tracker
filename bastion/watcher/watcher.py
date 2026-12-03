@@ -2,11 +2,11 @@
 """Moves the app address to a healthy machine when the machine that holds it stops answering (#18).
 
 The app's floating IP sits on the own port of one k3s machine (docs/decisions.md, App address).
-Four times a second this asks that machine's Traefik on its internal address and port 8443 for
-https://ships.yananer.dev, and once a second the other machines'. A machine is healthy when its
-Traefik answers with any HTTP status. When the holder fails three checks in a row, about 1 s, the
-watcher asks Waldur to put the floating IP on the port of a healthy machine with attach_to_port,
-and waits until Waldur has moved it before it would move it again.
+Four times a second this sends that machine's Traefik, on its internal address and port 8443, an
+HTTPS request that Traefik answers itself, and once a second the other machines'. A machine is
+healthy when its Traefik answers with any HTTP status. When the holder fails three checks in a
+row, about 1 s, the watcher asks Waldur to put the floating IP on the port of a healthy machine
+with attach_to_port, and waits until Waldur has moved it before it would move it again.
 
 Every 10 minutes one API request keeps the Waldur token alive, because Waldur renews a token that
 is used. When Waldur refuses the token, when the address moves, and when no machine is healthy,
@@ -120,12 +120,18 @@ class Machine:
 
 
 def traefik_answers(address: str, host: str, port: int, context: ssl.SSLContext) -> bool:
-    """True when Traefik on this machine answers an HTTPS request for host with any status."""
+    """True when Traefik on this machine answers an HTTPS request with any status.
+
+    The TLS name is host, so the machine must also serve the app's certificate. The request has no
+    Host header, so Traefik's HTTP server answers it with 400 itself, before any router sees it.
+    With a name that an Ingress serves, Traefik would pass the check on to the app's pods, and a
+    pod on a machine that is down would fail the check of a healthy machine (3 December, #17).
+    """
     try:
         with socket.create_connection((address, port), timeout=CHECK_TIMEOUT) as raw:
             raw.settimeout(CHECK_TIMEOUT)
             with context.wrap_socket(raw, server_hostname=host) as tls:
-                tls.sendall(f"GET /ping HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n".encode())
+                tls.sendall(b"GET / HTTP/1.1\r\nConnection: close\r\n\r\n")
                 return tls.recv(16).startswith(b"HTTP/1.")
     except (OSError, ssl.SSLError):
         return False
