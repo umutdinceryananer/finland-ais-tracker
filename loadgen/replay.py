@@ -11,6 +11,7 @@ import argparse
 import asyncio
 import itertools
 import os
+import shutil
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -241,7 +242,10 @@ async def run(args: argparse.Namespace, log: Log, stats: Stats, reads: ReadStats
         httpx.AsyncClient(base_url=args.url, timeout=args.timeout, limits=limits) as client,
         httpx.AsyncClient(base_url=args.read_url or args.url, timeout=args.read_timeout, limits=read_limits) as read_client,
     ):
-        health = await client.get("/healthz")
+        try:
+            health = await client.get("/healthz")
+        except httpx.HTTPError as exc:
+            raise SystemExit(f"{args.url}/healthz did not answer ({exc.__class__.__name__}), not starting")
         if not health.is_success:
             raise SystemExit(f"{args.url}/healthz answered {health.status_code}, not starting")
 
@@ -328,14 +332,19 @@ def main(argv: list[str] | None = None) -> None:
         parser.exit(2, f"Stopped: {error}\n")
     finally:
         log.close()
-        print(
-            f"Sent {stats.sent}, accepted {stats.accepted}, rejected {stats.rejected}, retries {stats.retries}, "
-            f"paused {stats.paused_seconds:.0f} s. Lists in {folder}",
-            flush=True,
-        )
-        if args.read_rate > 0:
+        if stats.sent == 0 and reads.sent == 0:
+            # Nothing was sent, for example because ingest did not answer: no run to keep. Not a
+            # return, which would swallow the reason why it stopped.
+            shutil.rmtree(folder)
+        else:
             print(
-                f"Reads {reads.sent}, ok {reads.ok}, errors {reads.errors}, skipped {reads.skipped}, "
-                f"{latency_ms(reads.latencies)}",
+                f"Sent {stats.sent}, accepted {stats.accepted}, rejected {stats.rejected}, retries {stats.retries}, "
+                f"paused {stats.paused_seconds:.0f} s. Lists in {folder}",
                 flush=True,
             )
+            if args.read_rate > 0:
+                print(
+                    f"Reads {reads.sent}, ok {reads.ok}, errors {reads.errors}, skipped {reads.skipped}, "
+                    f"{latency_ms(reads.latencies)}",
+                    flush=True,
+                )
