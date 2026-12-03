@@ -1,0 +1,22 @@
+[Unit]
+Description=Move the app address to a healthy machine (issue #18)
+Documentation=https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/bastion/watcher/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -u /usr/local/lib/watcher/watcher.py --config /usr/local/lib/watcher/config.json
+Restart=always
+RestartSec=2
+# Its own user that exists only while it runs. The token and the webhook reach it as credentials,
+# which only this service can read; the files stay readable only by root.
+DynamicUser=yes
+LoadCredential=waldur-token:/etc/waldur/token
+LoadCredential=discord-webhook:/etc/watcher/discord-webhook
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
