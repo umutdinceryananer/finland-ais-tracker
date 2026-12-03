@@ -1,0 +1,10 @@
+# PostgreSQL (issue #22). This needs CloudNativePG's CRDs and webhook from ../cnpg.yaml, so the job
+# "cluster" in .gitlab-ci.yml applies this folder after ../ and tries again until they answer:
+#
+#   kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/postgres/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster.yaml
+  - roles.yaml
+  - databases.yaml

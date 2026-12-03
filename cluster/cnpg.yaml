@@ -1,0 +1,26 @@
+# CloudNativePG, the operator that runs PostgreSQL (issue #22). k3s installs its chart from this
+# HelmChart, in the version pinned here: chart 0.29.2 is CloudNativePG 1.30.2. The database
+# cluster itself is in postgres/, which the job "cluster" applies after this folder.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cnpg-system
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: cloudnative-pg
+  namespace: kube-system
+spec:
+  repo: https://cloudnative-pg.io/charts
+  chart: cloudnative-pg
+  version: 0.29.2
+  targetNamespace: cnpg-system
+  valuesContent: |-
+    # The chart asks for nothing by default. We cap no CPU (docs/decisions.md, Environments).
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi

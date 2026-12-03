@@ -70,5 +70,7 @@ variables:
 | Secret in the namespace | What | Use it with |
 |---|---|---|
 | `rabbitmq` | `RABBITMQ_URL`, the address of the namespace's own RabbitMQ vhost with its user and password (#21) | `envFrom: [{secretRef: {name: rabbitmq}}]` |
+| `postgres-tracker` | `DATABASE_URL`, tracker's address of the namespace's own database through `pg-rw`, the primary, as the role that owns the database (#22) | tracker: `envFrom: [{secretRef: {name: postgres-tracker}}]` |
+| `postgres-watch` | `DATABASE_URL`, watch's address of the same database through `pg-r`, as a role that may only read (#22) | watch: `envFrom: [{secretRef: {name: postgres-watch}}]` |
 
 Traefik takes HTTPS on 8443 for `ships.yananer.dev` (production) and `staging.ships.yananer.dev` (staging) and sends a path to a service through its Ingress, with the entrypoint `websecure` as in `example/deploy/base/ingress.yaml` (#17).

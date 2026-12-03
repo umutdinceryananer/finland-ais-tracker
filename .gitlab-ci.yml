@@ -103,10 +103,11 @@ apply-with-deletions:
     - terraform apply -lock-timeout=5m plan.tfplan
 
 # The cluster's own parts in cluster/ (issue #20): namespaces, limits, the deploy accounts and the
-# add-ons, like Traefik's settings, cert-manager (#17) and RabbitMQ (#21). A merge to main that
-# changes cluster/ applies it. The job runs on the deploy runner on the bastion (#19), the only
-# place that reaches the cluster API, with the runner's own account. A merge request cannot reach
-# that runner, so a reviewer reads the YAML; the log of this job shows what changed.
+# add-ons, like Traefik's settings, cert-manager (#17), RabbitMQ (#21) and PostgreSQL (#22). A
+# merge to main that changes cluster/ applies it. The job runs on the deploy runner on the
+# bastion (#19), the only place that reaches the cluster API, with the runner's own account. A
+# merge request cannot reach that runner, so a reviewer reads the YAML; the log of this job shows
+# what changed.
 cluster:
   stage: cluster
   tags: [deploy]
@@ -116,6 +117,7 @@ cluster:
       changes:
         - cluster/**/*
         - scripts/rabbitmq_users.sh
+        - scripts/postgres_users.sh
         - .gitlab-ci.yml
   script:
     # The diff only shows in the log what is about to change; it never stops the job. It fails for
@@ -134,10 +136,11 @@ cluster:
         echo "CLOUDFLARE_API_TOKEN is not set, so the Secret cloudflare-api-token stays as it is."
       fi
     # These folders need CRDs and webhooks that come up only after the apply above: cert-manager's
-    # for tls/ and rabbitmq-operator/, the RabbitMQ operator's for rabbitmq/. On the first run they
-    # are still starting, so each folder is tried again for 5 minutes, in this order.
+    # for tls/ and rabbitmq-operator/, the RabbitMQ operator's for rabbitmq/ and CloudNativePG's for
+    # postgres/. On the first run they are still starting, so each folder is tried again for 5
+    # minutes, in this order.
     - |
-      for dir in cluster/tls/ cluster/rabbitmq-operator/ cluster/rabbitmq/; do
+      for dir in cluster/tls/ cluster/rabbitmq-operator/ cluster/rabbitmq/ cluster/postgres/; do
         kubectl diff --server-side --force-conflicts --field-manager=gitlab-ci -k "$dir" || true
         timeout 300 sh -c "until kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k $dir; do sleep 15; done"
       done
@@ -145,3 +148,7 @@ cluster:
     # install takes a few minutes.
     - kubectl -n data wait --for=condition=ClusterAvailable rabbitmqcluster/rabbitmq --timeout=600s
     - sh scripts/rabbitmq_users.sh
+    # PostgreSQL's role passwords, the Secrets postgres-tracker and postgres-watch in production and
+    # staging, and which role may connect to which database (#22).
+    - kubectl -n data wait --for=condition=Ready cluster/pg --timeout=600s
+    - sh scripts/postgres_users.sh

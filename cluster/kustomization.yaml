@@ -16,3 +16,4 @@ resources:
   - traefik.yaml
   - coredns.yaml
   - cert-manager.yaml
+  - cnpg.yaml

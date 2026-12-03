@@ -98,3 +98,14 @@ kubectl -n data get secret rabbitmq-default-user -o jsonpath='{.data.password}' 
 ```
 
 The services do not use it. Each of `production` and `staging` has its own vhost and user, and a service there reads its address from the Secret `rabbitmq` with `envFrom`, as `RABBITMQ_URL`. The passwords are the hidden CI variables `RABBITMQ_PRODUCTION_PASSWORD` and `RABBITMQ_STAGING_PASSWORD`, and `scripts/rabbitmq_users.sh` puts them into RabbitMQ and the Secrets. To change one, overwrite the variable and retry the last `cluster` job on main, then restart that namespace's services.
+
+## PostgreSQL
+
+The database has no address outside the cluster either (#22). With the cluster tunnel open, a member opens `psql` as the superuser inside the primary:
+
+```
+primary=$(kubectl -n data get cluster pg -o jsonpath='{.status.currentPrimary}')
+kubectl -n data exec -it "$primary" -c postgres -- psql -d production
+```
+
+The services do not use the superuser. tracker and watch each have a role in each environment, and their addresses are the Secrets `postgres-tracker` and `postgres-watch` in `production` and `staging`. The passwords are the hidden CI variables `POSTGRES_TRACKER_PRODUCTION_PASSWORD`, `POSTGRES_WATCH_PRODUCTION_PASSWORD`, `POSTGRES_TRACKER_STAGING_PASSWORD` and `POSTGRES_WATCH_STAGING_PASSWORD`, and `scripts/postgres_users.sh` puts them into the roles and the Secrets. To change one, overwrite the variable and retry the last `cluster` job on main, then restart that service.
