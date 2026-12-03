@@ -20,8 +20,9 @@ install -d -o ubuntu -g ubuntu -m 755 /srv/loadgen /srv/loadgen/recording /srv/l
 
 cat > /usr/local/bin/loadgen <<'EOF'
 #!/bin/sh
-# The load generator's current release, which its pipeline installed (infra #28).
-exec env PYTHONPATH=/opt/loadgen/current /opt/loadgen/current/venv/bin/python -m loadgen "$@"
+# The load generator's current release, which its pipeline installed (infra #28). -P keeps a
+# loadgen folder in the current directory from being run instead.
+exec env PYTHONPATH=/opt/loadgen/current /opt/loadgen/current/venv/bin/python -P -m loadgen "$@"
 EOF
 chmod 755 /usr/local/bin/loadgen
 echo "The bastion is ready for the load generator."

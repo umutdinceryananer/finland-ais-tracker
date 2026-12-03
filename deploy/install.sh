@@ -17,7 +17,8 @@ mkdir -p "$release"
 cp -r loadgen requirements.txt "$release/"
 python3 -m venv "$release/venv"
 "$release/venv/bin/pip" install --quiet --disable-pip-version-check -r "$release/requirements.txt"
-PYTHONPATH="$release" "$release/venv/bin/python" -m loadgen --help > /dev/null
+# -P: import the release itself, not the checkout this runs in.
+PYTHONPATH="$release" "$release/venv/bin/python" -P -m loadgen --help > /dev/null
 
 ln -sfn "$release" /opt/loadgen/current.new
 mv -T /opt/loadgen/current.new /opt/loadgen/current
