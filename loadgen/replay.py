@@ -1,10 +1,10 @@
-"""Replays the recording to ingest at a stated rate (infra issue #12).
+"""Replays the recording to ingest at a stated rate (infra issue #12), and reads from watch (#27).
 
 Every report that ingest accepts with a 2xx goes into `accepted.tsv` as soon as the answer
 arrives, so the list survives a crash of the load generator. A report without a 2xx answer is sent
 again with the same body, so with the same key, until ingest accepts it. Only an answer that says
 the report itself is wrong, a 4xx other than 408 and 429, ends the retries. The report then goes
-into `rejected.tsv`.
+into `rejected.tsv`. Next to the writes, `reads.py` sends reads to watch at their own rate.
 """
 
 import argparse
@@ -19,6 +19,7 @@ from typing import Callable, Iterable
 import httpx
 
 from loadgen import recording
+from loadgen.reads import ReadStats, RecentShips, latency_ms, read_loop
 from loadgen.recording import Report
 
 
@@ -141,6 +142,7 @@ async def replay(
     max_in_flight: int = 200,
     stop_at: float | None = None,
     first_backoff: float = 0.5,
+    ships: RecentShips | None = None,
 ) -> None:
     """Starts one report every 1/rate seconds and waits until all of them are accepted or rejected.
 
@@ -177,6 +179,8 @@ async def replay(
         stats.next_due += interval
         stats.sent += 1
         stats.in_flight += 1
+        if ships is not None:
+            ships.add(report.body["mmsi"])
         task = asyncio.create_task(send(client, report, log, stats, first_backoff))
         tasks.add(task)
         task.add_done_callback(done)
@@ -189,10 +193,12 @@ async def replay(
         raise errors[0]
 
 
-async def print_progress(stats: Stats, log: Log, every: float = 10.0) -> None:
+async def print_progress(stats: Stats, log: Log, reads: ReadStats | None = None, every: float = 10.0) -> None:
+    """Prints the writes every 10 seconds, and under them the reads of those 10 seconds."""
     loop = asyncio.get_running_loop()
     start = time.monotonic()
     last_accepted = 0
+    last_sent = last_ok = last_errors = last_skipped = 0
     while True:
         await asyncio.sleep(every)
         log.sync()
@@ -206,9 +212,18 @@ async def print_progress(stats: Stats, log: Log, every: float = 10.0) -> None:
             f"behind {behind:.1f} s  paused {stats.paused_seconds:.0f} s",
             flush=True,
         )
+        if reads is not None:
+            window = reads.latencies[last_ok:]
+            print(
+                f"       reads {reads.sent - last_sent} ({(reads.sent - last_sent) / every:.1f}/s)  "
+                f"ok {reads.ok - last_ok}  errors {reads.errors - last_errors}  "
+                f"skipped {reads.skipped - last_skipped}  {latency_ms(window)}",
+                flush=True,
+            )
+            last_sent, last_ok, last_errors, last_skipped = reads.sent, reads.ok, reads.errors, reads.skipped
 
 
-async def run(args: argparse.Namespace, log: Log, stats: Stats) -> None:
+async def run(args: argparse.Namespace, log: Log, stats: Stats, reads: ReadStats) -> None:
     shift = 0 if args.original_time else int(time.time()) - recording.first_time(args.recording)
 
     def skip(where: str) -> None:
@@ -221,19 +236,37 @@ async def run(args: argparse.Namespace, log: Log, stats: Stats) -> None:
         reports = itertools.islice(reports, args.limit)
 
     limits = httpx.Limits(max_connections=args.max_in_flight, max_keepalive_connections=args.max_in_flight)
-    async with httpx.AsyncClient(base_url=args.url, timeout=args.timeout, limits=limits) as client:
+    read_limits = httpx.Limits(max_connections=args.max_reads_in_flight, max_keepalive_connections=args.max_reads_in_flight)
+    async with (
+        httpx.AsyncClient(base_url=args.url, timeout=args.timeout, limits=limits) as client,
+        httpx.AsyncClient(base_url=args.read_url or args.url, timeout=args.read_timeout, limits=read_limits) as read_client,
+    ):
         health = await client.get("/healthz")
         if not health.is_success:
             raise SystemExit(f"{args.url}/healthz answered {health.status_code}, not starting")
 
         print(f"Run {log.folder}: {args.rate:g} reports per second to {args.url}, times moved by {shift} s", flush=True)
+        if args.read_rate > 0:
+            print(f"  and {args.read_rate:g} reads per second to {args.read_url or args.url}", flush=True)
         stop_at = None
         if args.minutes is not None:
             stop_at = asyncio.get_running_loop().time() + args.minutes * 60
-        progress = asyncio.create_task(print_progress(stats, log))
+        ships = RecentShips()
+        progress = asyncio.create_task(print_progress(stats, log, reads if args.read_rate > 0 else None))
+        stop_reading = asyncio.Event()
+        reading = None
+        if args.read_rate > 0:
+            reading = asyncio.create_task(
+                read_loop(read_client, reads, args.read_rate, ships, args.positions_path, args.track_path,
+                          stop_at, args.max_reads_in_flight, stop=stop_reading)
+            )
         try:
-            await replay(reports, client, log, stats, args.rate, args.max_in_flight, stop_at)
+            await replay(reports, client, log, stats, args.rate, args.max_in_flight, stop_at, ships=ships)
         finally:
+            # Not cancelled: that would cut off the reads still waiting, and they would not be counted.
+            stop_reading.set()
+            if reading is not None:
+                await reading
             progress.cancel()
 
 
@@ -268,13 +301,27 @@ def main(argv: list[str] | None = None) -> None:
         "--max-in-flight", type=positive(int), default=200, help="reports that may wait for an answer at once (default: %(default)s)"
     )
     parser.add_argument("--timeout", type=float, default=10, help="seconds to wait for one answer (default: %(default)s)")
+    reading = parser.add_argument_group("reads from watch (infra #27)")
+    reading.add_argument("--read-url", help="where watch answers (default: the same as --url)")
+    reading.add_argument("--read-rate", type=float, default=20, help="reads per second, 0 for none (default: %(default)s)")
+    reading.add_argument(
+        "--positions-path", default="/v1/positions", help="the latest positions of all ships (default: %(default)s)"
+    )
+    reading.add_argument(
+        "--track-path", default="/v1/ships/{mmsi}/track", help="one ship's track (default: %(default)s)"
+    )
+    reading.add_argument("--read-timeout", type=float, default=5, help="seconds to wait for one read (default: %(default)s)")
+    reading.add_argument(
+        "--max-reads-in-flight", type=int, default=100, help="reads that may wait for an answer at once (default: %(default)s)"
+    )
     args = parser.parse_args(argv)
 
     folder = os.path.normpath(os.path.join(args.out, datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")))
     log = Log(folder)
     stats = Stats()
+    reads = ReadStats()
     try:
-        asyncio.run(run(args, log, stats))
+        asyncio.run(run(args, log, stats, reads))
     except KeyboardInterrupt:
         print("Stopped. Reports that were still waiting for an answer are not in accepted.tsv.", flush=True)
     except SetupError as error:
@@ -286,3 +333,9 @@ def main(argv: list[str] | None = None) -> None:
             f"paused {stats.paused_seconds:.0f} s. Lists in {folder}",
             flush=True,
         )
+        if args.read_rate > 0:
+            print(
+                f"Reads {reads.sent}, ok {reads.ok}, errors {reads.errors}, skipped {reads.skipped}, "
+                f"{latency_ms(reads.latencies)}",
+                flush=True,
+            )

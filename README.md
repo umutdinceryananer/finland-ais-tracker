@@ -1,6 +1,6 @@
 # iti8801-rebased-loadgen
 
-The load generator of the Ship Tracker. It replays the Digitraffic recording at a stated rate, and its bridge forwards the live feed.
+The load generator of the Ship Tracker. It replays the Digitraffic recording at a stated rate, reads from watch at the same time, and its bridge forwards the live feed.
 
 The Ship Tracker is the ITI8801 Cloud Architectures and DevOps team project of team rebased, Nikolai Kester, Anastassija Rõžko, Barış Can Ünal and Umut Dinçer Yananer.
 
@@ -60,16 +60,17 @@ python -m venv .venv
 .venv\Scripts\activate          # Linux and macOS: source .venv/bin/activate
 pip install -r requirements.txt
 
-python -m loadgen <recording folder> --url http://localhost:8000 --rate 50
+python -m loadgen <recording folder> --url http://localhost:8000 --read-url http://localhost:8001
 ```
 
-It first asks ingest's `/healthz`, and stops if that does not answer 200. Then it sends one position report every 1/rate seconds to `POST /v1/reports`, and prints a line every 10 seconds:
+It first asks ingest's `/healthz`, and stops if that does not answer 200. Then it sends 50 position reports a second to `POST /v1/reports` and 20 reads a second to watch, the stated load (p. 3), and prints two lines every 10 seconds, the writes and the reads of those 10 seconds:
 
 ```
    1:30  sent 4500  accepted 4500 (50.0/s)  retries 0  rejected 0  waiting 1  behind 0.0 s  paused 0 s
+       reads 200 (20.0/s)  ok 200  errors 0  skipped 0  p50 28 ms  p95 495 ms  max 885 ms
 ```
 
-Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--minutes` and `--limit` to stop early, `--original-time`, and `--out` for where the lists go. `python -m loadgen --help` lists them all.
+When it stops, it prints the totals of both. `--url` is ingest and `--read-url` is watch; in the cluster both are the app address, so `--read-url` can be left out there. Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--read-rate` for the reads, 0 for none, `--minutes` and `--limit` to stop early, `--original-time`, and `--out` for where the lists go. `python -m loadgen --help` lists them all.
 
 ## What it sends
 
@@ -79,6 +80,17 @@ Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--mi
 - 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway.
   - 4,471 of them also have the same position. They are copies, as if two stations heard one ship, and tracker saves each of them once.
   - 6,348 of them, from 157 ships, have another position. Most are less than 10 m from the earlier one. 295 are from one MMSI, 230991670, that is sent from two places 110 to 118 km apart. These are reports of their own, and tracker saves every one of them. That is why tracker's key is the ship, the time and the position (infra #10). With the ship and the time alone, these reports would be accepted and then lost.
+
+## What it reads
+
+One read starts every 1/20 s (`--read-rate`), in turns:
+
+- `GET /v1/positions`, the latest position of every ship
+- `GET /v1/ships/<mmsi>/track`, the track of a ship that was in one of the last 1,000 reports sent, so the ship is there to read
+
+watch's read API is not settled yet (infra #11), so both paths are options, `--positions-path` and `--track-path`, and can be changed without touching the code.
+
+A read is counted and never sent again. Reads change nothing, so a failed read is just a failed read, and they need no list like `accepted.tsv`. In the reads line, `ok` counts the 2xx answers, `errors` everything else: another status, no answer within 5 s (`--read-timeout`), or no connection. The latency is that of the `ok` reads of the last 10 seconds. At most 100 reads wait for an answer at once (`--max-reads-in-flight`). A read that would be one more is not started and counted as `skipped`, so a slow watch shows up as latency and skipped reads, not as a pile of open connections.
 
 ## What it writes
 
@@ -97,6 +109,8 @@ While ingest is down, at most 200 reports wait for an answer (`--max-in-flight`)
 
 Tested on 29 November against ingest from !4 with RabbitMQ in Docker. At 50 per second for 2 minutes, 6,001 reports were accepted and the queue grew by exactly 6,001. RabbitMQ was then stopped during a 3 minute run, for 25 seconds plus 15 seconds to start again. The 200 waiting reports were retried 1,400 times in all, ingest reconnected by itself, and 7,326 reports were accepted while the queue grew by exactly 7,326.
 
+Reads tried on 3 December against stand-ins for ingest and watch, a small Python server that keeps the reports it gets and answers the reads from them. The load generator sent 50 reports and 20 reads a second, steady to one decimal, and every read ended up counted. As the stand-in's answer of all positions grew, it slowed down to a p50 of 3 s, and the load generator showed that as latency, not as more connections. A run against the real watch comes once watch runs locally (infra #11).
+
 ## Tests
 
 ```
@@ -104,10 +118,10 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests fake ingest with httpx, so they need no running services.
+The tests fake ingest and watch with httpx, so they need no running services.
 
 ## Not yet
 
-The 20 reads per second of the stated load, and the bridge that forwards the live Digitraffic feed.
+The bridge that forwards the live Digitraffic feed.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
