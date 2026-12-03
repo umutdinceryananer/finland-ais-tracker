@@ -32,11 +32,10 @@
 <text x="130" y="272" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">pipelines, registry,</tspan></text>
 <text x="130" y="289" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">TalTech runner</tspan></text>
 <rect x="24" y="355" width="212" height="150" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
-<text x="38" y="398" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Still open</tspan></text>
-<text x="38" y="415" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- services in the cluster</tspan></text>
-<text x="38" y="432" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- watcher for the app IP</tspan></text>
-<text x="38" y="449" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- monitoring, backups</tspan></text>
-<text x="38" y="466" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- live bridge</tspan></text>
+<text x="38" y="407" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Still open</tspan></text>
+<text x="38" y="424" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- services in the cluster</tspan></text>
+<text x="38" y="441" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- monitoring, backups</tspan></text>
+<text x="38" y="458" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- live bridge</tspan></text>
 <rect x="24" y="578" width="212" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
 <text x="130" y="604" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Admins</tspan></text>
 <text x="130" y="621" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">the four of us</tspan></text>
@@ -97,7 +96,7 @@
 <text x="812" y="728" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">runs the deploy jobs,</tspan></text>
 <text x="812" y="745" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">the only way to the</tspan></text>
 <text x="812" y="762" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">cluster API</tspan></text>
-<rect x="1004" y="690" width="232" height="88" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
+<rect x="1004" y="690" width="232" height="88" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
 <text x="1120" y="719" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Watcher</tspan></text>
 <text x="1120" y="736" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">moves the app address</tspan></text>
 <text x="1120" y="753" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">to a healthy machine</tspan></text>
