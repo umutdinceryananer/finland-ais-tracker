@@ -1,0 +1,118 @@
+"""Reads `ais.reports` and acknowledges a message only after the commit."""
+
+import asyncio
+import logging
+import signal
+
+import aio_pika
+import asyncpg
+from aio_pika import ExchangeType
+
+from .config import (
+    COMMAND_TIMEOUT,
+    CONNECT_TIMEOUT,
+    EXCHANGE,
+    QUEUE,
+    ROUTING_KEY,
+    database_url,
+    log_level,
+    pool_size,
+    prefetch,
+    rabbitmq_url,
+    retry_seconds,
+)
+from .store import InvalidReport, migrate, parse_report, save_report
+
+log = logging.getLogger("tracker")
+
+
+async def declare(channel: aio_pika.Channel):
+    """Declares the same exchange and quorum queue as ingest."""
+    exchange = await channel.declare_exchange(EXCHANGE, ExchangeType.DIRECT, durable=True)
+    queue = await channel.declare_queue(
+        QUEUE,
+        durable=True,
+        arguments={"x-queue-type": "quorum"},
+    )
+    await queue.bind(exchange, routing_key=ROUTING_KEY)
+    return exchange, queue
+
+
+async def handle_message(pool: asyncpg.Pool, message: aio_pika.IncomingMessage) -> None:
+    try:
+        report = parse_report(message.body)
+    except InvalidReport as exc:
+        log.warning("dropping invalid report: %s", exc)
+        await message.ack()
+        return
+
+    try:
+        async with pool.acquire() as conn:
+            inserted = await save_report(conn, report)
+    except Exception as exc:
+        log.warning("database write failed, the message goes back on the queue: %r", exc)
+        await asyncio.sleep(retry_seconds())
+        await message.nack(requeue=True)
+        return
+
+    # The transaction has committed. A second delivery hits the primary key
+    # and does not increment the counter.
+    await message.ack()
+    if inserted:
+        log.debug("saved mmsi=%s time=%s", report["mmsi"], report["time"])
+    else:
+        log.debug("duplicate mmsi=%s time=%s", report["mmsi"], report["time"])
+
+
+async def _wait_for_stop() -> None:
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def request_stop() -> None:
+        loop.call_soon_threadsafe(stop.set)
+
+    try:
+        loop.add_signal_handler(signal.SIGINT, stop.set)
+        loop.add_signal_handler(signal.SIGTERM, stop.set)
+    except NotImplementedError:
+        signal.signal(signal.SIGINT, lambda *_: request_stop())
+        if hasattr(signal, "SIGTERM"):
+            signal.signal(signal.SIGTERM, lambda *_: request_stop())
+    await stop.wait()
+
+
+async def main() -> None:
+    logging.basicConfig(
+        level=log_level(),
+        format="%(asctime)s %(levelname)s %(message)s",
+    )
+    pool = None
+    connection = None
+    try:
+        pool = await asyncpg.create_pool(
+            database_url(),
+            min_size=1,
+            max_size=pool_size(),
+            timeout=CONNECT_TIMEOUT,
+            command_timeout=COMMAND_TIMEOUT,
+        )
+        connection = await aio_pika.connect_robust(rabbitmq_url())
+        async with pool.acquire() as conn:
+            applied = await migrate(conn)
+        if applied:
+            log.info("applied %s", ", ".join(applied))
+        channel = await connection.channel()
+        await channel.set_qos(prefetch_count=prefetch())
+        _, queue = await declare(channel)
+
+        async def on_message(message: aio_pika.IncomingMessage) -> None:
+            await handle_message(pool, message)
+
+        await queue.consume(on_message)
+        log.info("reading queue %s", queue.name)
+        await _wait_for_stop()
+    finally:
+        if connection is not None:
+            await connection.close()
+        if pool is not None:
+            await pool.close()

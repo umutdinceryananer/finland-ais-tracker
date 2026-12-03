@@ -53,6 +53,64 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 
 ## How to run it
 
-Not written yet, see [infra issue #10](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/issues/10).
+You need Python 3.10 or newer and Docker. tracker reads the `ais.reports` queue and writes to PostgreSQL. ingest does not have to be running. PostgreSQL is published on port 5433, so a database already installed on 5432 is left alone.
+
+```
+docker compose up -d --wait            # RabbitMQ on localhost:5672, PostgreSQL on localhost:5433
+
+python -m venv .venv
+source .venv/bin/activate               # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+
+python -m tracker
+```
+
+On startup it applies `migrations/001_positions.sql` if those tables are not there yet. Leave it running.
+
+A message is acknowledged only after the position and the per-ship counter are committed. If PostgreSQL fails, the message is not acknowledged and RabbitMQ delivers it again. The same report a second time does not add a row and does not increase the counter. The key is MMSI, time, latitude and longitude, so two positions for one ship at the same second are both kept. watch reads these column names.
+
+Send the same report twice. Start tracker first, so the exchange exists, then publish this JSON twice to the exchange `ais.reports` with routing key `report`. The management UI is at http://localhost:15672 (guest / guest).
+
+```
+{"mmsi": 230123456, "time": 1730800000, "lat": 59.95, "lon": 24.9, "sog": 11.2, "cog": 90.5, "heading": 511}
+```
+
+Start tracker with `LOG_LEVEL=DEBUG` and the log shows `saved` once and `duplicate` once. On Windows: `$env:LOG_LEVEL="DEBUG"; python -m tracker`. The same check through the queue:
+
+```
+pytest
+```
+
+`pytest` empties the local `ais.reports` queue before it publishes. Then:
+
+```
+docker compose exec postgres psql -U postgres -c "SELECT count(*) FROM positions WHERE mmsi = 230123456"
+docker compose exec postgres psql -U postgres -c "SELECT reports FROM ship_counts WHERE mmsi = 230123456"
+```
+
+Both answers are 1.
+
+## Settings
+
+| Variable | Default |
+|---|---|
+| `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` |
+| `DATABASE_URL` | `postgresql://postgres:tracker@localhost:5433/postgres` |
+| `PREFETCH` | `50` |
+| `DB_POOL_SIZE` | `5` |
+| `RETRY_SECONDS` | `1` |
+| `LOG_LEVEL` | `INFO` |
+
+The queue is the one ingest declares: exchange `ais.reports` (direct, durable), routing key `report`, quorum queue `ais.reports`, persistent JSON. `message_id` may be `<mmsi>:<time>`. That id leaves the position out, so tracker does not use it as the key.
+
+A query or a new connection gives up after 10 seconds. The message then goes back on the queue. `saved` and `duplicate` are written at DEBUG, so the usual log stays quiet at 50 reports a second.
+
+## Tests
+
+```
+pytest
+```
+
+The tests that talk to RabbitMQ and PostgreSQL are skipped when those containers are not up. The others check that a bad message is dropped and that a database failure is not acknowledged.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
