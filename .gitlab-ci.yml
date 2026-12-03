@@ -1,0 +1,28 @@
+# The load generator's pipeline (infra #28). Every merge request and main run the tests on the
+# shared runner. main also installs the load generator on the bastion, where it sends the
+# recording to the app address, with the deploy runner, which takes only jobs from protected
+# branches (infra #19).
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages: [test, deploy]
+
+test:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - pip install --quiet -r requirements-dev.txt
+    - pytest
+
+install:
+  stage: deploy
+  tags: [deploy]
+  resource_group: bastion
+  environment:
+    name: bastion
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - sh deploy/install.sh
