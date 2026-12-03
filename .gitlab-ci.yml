@@ -117,6 +117,7 @@ cluster:
       changes:
         - cluster/**/*
         - scripts/rabbitmq_users.sh
+        - scripts/rabbitmq_dead_letter.sh
         - scripts/postgres_users.sh
         - .gitlab-ci.yml
   script:
@@ -148,6 +149,9 @@ cluster:
     # install takes a few minutes.
     - kubectl -n data wait --for=condition=ClusterAvailable rabbitmqcluster/rabbitmq --timeout=600s
     - sh scripts/rabbitmq_users.sh
+    # In both vhosts, the queue ais.reports.dead and the policy that sends a report there when
+    # RabbitMQ gives up on it, instead of dropping it (#21).
+    - sh scripts/rabbitmq_dead_letter.sh
     # PostgreSQL's role passwords, the Secrets postgres-tracker and postgres-watch in production and
     # staging, and which role may connect to which database (#22).
     - kubectl -n data wait --for=condition=Ready cluster/pg --timeout=600s
