@@ -1,0 +1,26 @@
+[Unit]
+Description=Prometheus (issue #31)
+Documentation=https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/bastion/monitoring/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=prometheus
+Group=prometheus
+# On the internal address only: the cluster pushes here, and members reach it through SSH. Data
+# stays 15 days and takes at most 5 GB of the bastion's system disk.
+ExecStart=/usr/local/bin/prometheus --config.file=/etc/prometheus/prometheus.yml \
+  --storage.tsdb.path=/var/lib/prometheus \
+  --storage.tsdb.retention.time=15d --storage.tsdb.retention.size=5GB \
+  --web.listen-address=192.168.42.154:9090 --web.enable-remote-write-receiver
+ExecReload=/bin/kill -HUP $MAINPID
+ReadWritePaths=/var/lib/prometheus
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

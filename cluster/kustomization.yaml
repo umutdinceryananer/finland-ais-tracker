@@ -18,3 +18,4 @@ resources:
   - coredns.yaml
   - cert-manager.yaml
   - cnpg.yaml
+  - monitoring.yaml

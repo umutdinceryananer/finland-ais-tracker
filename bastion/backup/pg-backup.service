@@ -16,6 +16,8 @@ Group=pgbackup
 LoadCredential=pg-password:/etc/pg-backup/password
 ProtectSystem=strict
 ReadWritePaths=/srv/backups/postgres
+# Where it reports its last success to the monitoring (bastion/monitoring/), if that is installed.
+ReadWritePaths=-/var/lib/node_exporter/textfile
 ProtectHome=true
 PrivateTmp=true
 NoNewPrivileges=true

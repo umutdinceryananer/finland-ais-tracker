@@ -1,0 +1,10 @@
+# Grafana's dashboards (issue #31): the files in /var/lib/grafana/dashboards/rebased, from
+# bastion/monitoring/grafana/dashboards/ and Node Exporter Full from grafana.com (setup.sh).
+apiVersion: 1
+providers:
+  - name: rebased
+    folder: rebased
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards/rebased

@@ -1,0 +1,16 @@
+# Alertmanager on the bastion (issue #31): every alert of alerts.yml goes to the team's Discord
+# channel, and again when it is resolved. The webhook's URL lets anyone post to the channel, so it
+# is only in /etc/alertmanager/discord-webhook, readable by root and alertmanager (README.md).
+route:
+  receiver: discord
+  group_by: [alertname, machine, namespace]
+  # Wait for alerts that come together, such as all pods of a machine that went down.
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: discord
+    discord_configs:
+      - webhook_url_file: /etc/alertmanager/discord-webhook
+        send_resolved: true

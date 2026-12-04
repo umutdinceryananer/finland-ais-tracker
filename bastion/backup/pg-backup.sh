@@ -37,3 +37,19 @@ done
 find "$dir/hourly" -name '*.dump' -mmin +2880 -delete
 find "$dir/daily" -name '*.dump' -mtime +7 -delete
 date -u +%s > "$dir/last-success"
+# The same for the monitoring (bastion/monitoring/alerts.yml, BackupLate), written whole and then
+# moved into place, so node_exporter, which reads only *.prom, never sees half a file.
+metrics=/var/lib/node_exporter/textfile
+if [ -w "$metrics" ]; then
+  {
+    echo "# HELP pg_backup_last_success_timestamp_seconds When the last hourly dump of both databases finished."
+    echo "# TYPE pg_backup_last_success_timestamp_seconds gauge"
+    echo "pg_backup_last_success_timestamp_seconds $(date -u +%s)"
+    echo "# HELP pg_backup_size_bytes Size of the last dump of each database."
+    echo "# TYPE pg_backup_size_bytes gauge"
+    for db in production staging; do
+      echo "pg_backup_size_bytes{database=\"$db\"} $(stat -c %s "$dir/hourly/$db-$stamp.dump")"
+    done
+  } > "$metrics/pg_backup.prom.tmp"
+  mv "$metrics/pg_backup.prom.tmp" "$metrics/pg_backup.prom"
+fi
