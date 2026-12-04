@@ -1,0 +1,21 @@
+[Unit]
+Description=Dump PostgreSQL to the backup volume (issue #30)
+Documentation=https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/bastion/backup/README.md
+Wants=network-online.target
+After=network-online.target
+# Without the volume, the dumps would land on the system disk.
+RequiresMountsFor=/srv/backups
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/pg-backup/pg-backup.sh
+User=pgbackup
+Group=pgbackup
+# The role's password reaches the script as a credential that only this service can read; the
+# file stays readable only by root.
+LoadCredential=pg-password:/etc/pg-backup/password
+ProtectSystem=strict
+ReadWritePaths=/srv/backups/postgres
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

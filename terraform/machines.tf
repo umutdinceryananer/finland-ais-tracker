@@ -88,6 +88,32 @@ resource "waldur_openstack_instance" "bastion" {
   }
 }
 
+# The backups' own disk on the bastion (#30), the last 20 GB of the tenant's quota. The hourly
+# dumps of PostgreSQL go there (bastion/backup/), so they are neither on the database's machines
+# nor on the bastion's system disk. It outlives the bastion: rebuilding the bastion detaches it,
+# and the new bastion gets it again. Formatting and mounting it is in bastion/backup/README.md.
+data "waldur_marketplace_offering" "volume" {
+  id = "122e086afcda4e5288a91261f4100db0" # Volume in rebased
+}
+
+resource "waldur_openstack_volume" "backups" {
+  name        = "backups"
+  description = "Hourly dumps of PostgreSQL, mounted on the bastion at /srv/backups"
+  project     = data.waldur_structure_project.this.url
+  offering    = data.waldur_marketplace_offering.volume.url
+  size        = 20 * 1024
+  type        = data.waldur_openstack_volume_type.rbd.url
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
+resource "waldur_openstack_volume_attachment" "backups" {
+  volume   = waldur_openstack_volume.backups.id
+  instance = waldur_openstack_instance.bastion.url
+}
+
 # The first k3s server starts the cluster.
 resource "waldur_openstack_instance" "k3s_first" {
   name                 = "k3s-1"

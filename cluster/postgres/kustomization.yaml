@@ -8,3 +8,4 @@ resources:
   - cluster.yaml
   - roles.yaml
   - databases.yaml
+  - backup.yaml

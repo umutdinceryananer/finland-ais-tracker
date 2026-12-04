@@ -29,10 +29,10 @@ resource "waldur_openstack_security_group" "bastion" {
   # inconsistent result", although the rules in Waldur are right. Then put the list in the order
   # that terraform state show waldur_openstack_security_group.bastion shows (docs/access.md).
   rules = [
-    merge(local.ssh, { cidr = local.admin.umut }),
-    merge(local.ping, { cidr = local.admin.umut }),
     merge(local.ping, { cidr = local.admin.nastya }),
     merge(local.ssh, { cidr = local.admin.nastya }),
+    merge(local.ping, { cidr = local.admin.umut }),
+    merge(local.ssh, { cidr = local.admin.umut }),
   ]
 }
 

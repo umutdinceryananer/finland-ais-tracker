@@ -74,3 +74,33 @@ GRANT CONNECT ON DATABASE $env TO watch_$env;
 EOF
   echo "$env: roles tracker_$env and watch_$env, database $env, Secrets postgres-tracker and postgres-watch."
 done
+
+# The backup's role (#30, cluster/postgres/backup.yaml): its password from the CI variable
+# POSTGRES_BACKUP_PASSWORD into the Secret pg-backup, and a connection to both databases. The same
+# password is on the bastion in /etc/pg-backup/password (bastion/backup/README.md).
+backup=${POSTGRES_BACKUP_PASSWORD:-}
+if [ -z "$backup" ]; then
+  echo "No POSTGRES_BACKUP_PASSWORD, so the role backup stays as it is."
+  exit 0
+fi
+kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -f - <<EOF
+apiVersion: v1
+kind: Secret
+metadata:
+  name: pg-backup
+  namespace: data
+  labels:
+    cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+data:
+  username: $(printf '%s' backup | b64)
+  password: $(printf '%s' "$backup" | b64)
+EOF
+kubectl -n data wait --for=jsonpath='{.status.applied}'=true \
+  databaserole/backup database/production database/staging --timeout=300s
+primary=$(kubectl -n data get cluster pg -o jsonpath='{.status.currentPrimary}')
+kubectl -n data exec -i "$primary" -c postgres -- psql -v ON_ERROR_STOP=1 -X -q <<EOF
+GRANT CONNECT ON DATABASE production TO backup;
+GRANT CONNECT ON DATABASE staging TO backup;
+EOF
+echo "backup: role backup, Secret pg-backup, may connect to production and staging."
