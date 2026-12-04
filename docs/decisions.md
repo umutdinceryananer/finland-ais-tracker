@@ -1,6 +1,6 @@
 # Ship tracker, decisions
 
-Team rebased, four members. Last updated on 3 December 2026. Page numbers refer to the course brief, `8801-project.pdf`, in the version that sets the demo on 14 December. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
+Team rebased, four members. Last updated on 4 December 2026. Page numbers refer to the course brief, `8801-project.pdf`, in the version that sets the demo on 14 December. The diagram `architecture.svg` and the whiteboard "Ship Tracker Architecture" show the same design. Issue numbers refer to the infra repo.
 
 Where this file and an older note disagree, this file is the current one.
 
@@ -85,7 +85,7 @@ The plan uses all 16 GB of RAM and all 8 vCPU of the tenant. With 4 GB machines 
 |---|---|
 | Ingress (#17) | Traefik, CoreDNS, the certificate, 8443 for TalTech, trying another pod and rollouts without a gap are done. Check whether the TalTech VPN reaches the app |
 | Order of security group rules (#5) | Waldur changes the order in which it returns a group's rules by itself, and the provider compares the rules by position. A plan then wants to set the rules again although they are the same, and the pipeline on main would apply that, so Waldur would rewrite every rule. Until the provider compares the rules as a set, fix the order in `terraform/access.tf` as its comments say, and read every plan before main applies it |
-| Code review (#29) | Around 7 December another team reviews our repos (p. 9). Done on 3 December: gitleaks and a search for our own tokens found no secret in any branch or commit of the six repos, and the diagram and the infra README show what runs. Still to do: merge the stacked merge requests so that main holds the code, the services' READMEs with their code (#24 to #26), and ask in the practice which team reviews ours and whether they need the Reporter role |
+| Code review (#29) | Around 7 December another team reviews our repos (p. 9). Done on 3 December: gitleaks and a search for our own tokens found no secret in any branch or commit of the six repos, and the diagram and the infra README show what runs. On 4 December the diagram got the monitoring and the backups. Still to do: merge the stacked merge requests so that main holds the code, the services' READMEs with their code (#24 to #26), and ask in the practice which team reviews ours and whether they need the Reporter role. Every merge into main deploys, so the stack goes there in one merge: each merge request into the branch below it first, which deploys nothing, and !5 into main last. !5 stays a draft until then |
 | Watcher on the bastion (#18) | Runs since 3 December. Its alerts go only to the journal until a Discord webhook is in `/etc/watcher/discord-webhook` (`bastion/watcher/README.md`) |
 | Internet access from the tenant (#3) | Needed by the live bridge and for pulling images. Check once the tenant exists |
 | ETAIS project members | On 21 November only Umut and Anastassija were in the ETAIS project, both as project administrators. Adding members needs an organization owner, a project manager or a principal investigator. Nikolai and Barış asked Siim by email themselves on 21 November. p. 7 asks for every member to have their own access |
