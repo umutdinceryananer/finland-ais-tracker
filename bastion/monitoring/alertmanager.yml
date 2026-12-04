@@ -14,3 +14,14 @@ receivers:
     discord_configs:
       - webhook_url_file: /etc/alertmanager/discord-webhook
         send_resolved: true
+        # Without these, Discord shows every label in the title. Here each alert gets its summary,
+        # what to look at, and a link to its graph, which opens through the SSH tunnel of README.md.
+        # Prometheus links to the table, which is empty again once the alert is resolved, so the
+        # link opens the graph of the last hour instead.
+        title: >-
+          {{ if eq .Status "firing" }}Firing{{ else }}Resolved{{ end }}: {{ .CommonLabels.alertname }}{{ with .CommonLabels.machine }} on {{ . }}{{ end }}
+        message: |-
+          {{ range .Alerts }}{{ if eq .Status "firing" }}**{{ .Annotations.summary }}**
+          {{ .Annotations.description }} [Graph]({{ reReplaceAll "g0.tab=1" "g0.tab=0" .GeneratorURL }})
+          {{ else }}Resolved: {{ .Annotations.summary }}
+          {{ end }}{{ end }}

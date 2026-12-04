@@ -8,11 +8,13 @@ After=network-online.target
 User=prometheus
 Group=prometheus
 # On the internal address only: the cluster pushes here, and members reach it through SSH. Data
-# stays 15 days and takes at most 5 GB of the bastion's system disk.
+# stays 15 days and takes at most 5 GB of the bastion's system disk. The alerts' links in Discord
+# point to localhost:9090, where the SSH tunnel of README.md brings Prometheus.
 ExecStart=/usr/local/bin/prometheus --config.file=/etc/prometheus/prometheus.yml \
   --storage.tsdb.path=/var/lib/prometheus \
   --storage.tsdb.retention.time=15d --storage.tsdb.retention.size=5GB \
-  --web.listen-address=192.168.42.154:9090 --web.enable-remote-write-receiver
+  --web.listen-address=192.168.42.154:9090 --web.enable-remote-write-receiver \
+  --web.external-url=http://localhost:9090
 ExecReload=/bin/kill -HUP $MAINPID
 ReadWritePaths=/var/lib/prometheus
 Restart=always

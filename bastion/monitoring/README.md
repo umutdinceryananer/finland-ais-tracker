@@ -36,6 +36,8 @@ Prometheus itself, with its targets and alerts, is at http://localhost:9090 thro
 
 ## Discord
 
+The alerts go to #general of a Discord server of their own. The team talks in a group DM, and a group DM cannot have a webhook. Ask Umut for an invitation to see them.
+
 Alertmanager posts to the webhook in `/etc/alertmanager/discord-webhook`. The URL lets anyone post to the channel, so it goes only into that file. This reads it from the clipboard on Windows and does not print it:
 
 ```

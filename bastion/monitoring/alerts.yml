@@ -154,8 +154,9 @@ groups:
         annotations:
           summary: "{{ $labels.name }} on the bastion is not running"
           description: >-
-            systemctl status {{ $labels.name }} on the bastion says why. Without the watcher, nothing
-            moves the app address off a machine that goes down.
+            systemctl status {{ $labels.name }} on the bastion says why.{{ if eq $labels.name "watcher.service" }}
+            While the watcher is stopped, nothing moves the app address off a machine that goes
+            down.{{ end }}
 
       - alert: BastionServiceFailed
         expr: node_systemd_unit_state{machine="bastion", state="failed"} == 1
