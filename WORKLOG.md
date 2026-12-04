@@ -50,4 +50,5 @@
 | 2026-12-03 | Umut | Gave ais.reports a dead-letter queue in both vhosts, so that a report RabbitMQ gives up on after 20 failed deliveries is kept in ais.reports.dead instead of being dropped. In staging a test message rejected 21 times arrived there | #21 |
 | 2026-12-04 | Umut | Checked Barış's fixes to tracker's first merge request, approved and merged it, and closed #10. The note on migrations went to #25 | #10, iti8801-rebased-tracker!1 |
 | 2026-12-04 | Umut | Put Anastassija, Nikolai and Barış on cluster/members.yaml and applied it, and put Nikolai's key on the four machines. Barış's key waits until it is on his GitLab profile, and the certificates until each member sends a request | #20 |
+| 2026-12-04 | Umut | Put Barış's key from his GitLab profile on the four machines | #20 |
 | 2026-12-04 | Umut | Gave the bastion a 20 GB volume of its own and an hourly pg_dump of production and staging onto it, through a NodePort to the primary as a read-only role. A dump of a 50,000-row test table came back into an empty database with the same rows and checksum | #30 |
