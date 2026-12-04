@@ -34,7 +34,9 @@ def folder(tmp_path):
 def test_reads_only_positions_in_order_and_adds_the_mmsi(folder):
     reports = list(recording.read(folder))
     assert [r.number for r in reports] == [0, 1]
-    assert reports[0].body == {"time": 1000, "lat": 60.1, "lon": 24.9, "sog": 0.0, "mmsi": 230025040}
+    assert reports[0].body == {
+        "time": 1000, "lat": 60.1, "lon": 24.9, "sog": 0.0, "mmsi": 230025040, "source": "recording"
+    }
     assert [r.key for r in reports] == [(230025040, 1000, 60.1, 24.9), (265123000, 1005, 59.4, 24.7)]
 
 

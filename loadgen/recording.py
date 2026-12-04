@@ -16,7 +16,7 @@ from typing import Iterator
 @dataclass(frozen=True)
 class Report:
     number: int  # the position of the report in the recording, counting from 0
-    body: dict  # what is sent to ingest: the recorded message plus the mmsi from the topic
+    body: dict  # what is sent to ingest: the recorded message, the mmsi from the topic and the source
 
     @property
     def key(self) -> tuple:
@@ -47,6 +47,9 @@ def read(folder: str, shift_seconds: int = 0) -> Iterator[Report]:
                     continue
                 body = json.loads(raw)
                 body["mmsi"] = int(segments[1])
+                # ingest requires the source, so that the map can tell the replay from the live
+                # feed (infra docs/decisions.md, Data sources). The live bridge sends "live".
+                body["source"] = "recording"
                 body["time"] += shift_seconds
                 yield Report(number, body)
                 number += 1

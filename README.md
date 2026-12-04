@@ -74,7 +74,7 @@ Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--mi
 ## What it sends
 
 - Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped.
-- Each message as it was recorded, plus the `mmsi` from the topic. That is the format ingest takes, see its README.
+- Each message as it was recorded, plus the `mmsi` from the topic and `"source": "recording"`. That is the format ingest takes, see its README. ingest answers a report without a source with 422, and such a report would only land in `rejected.tsv`.
 - The recording is moved in time, so that its first report is now. All reports move by the same amount, so the map looks live and the 7 day retention keeps them. The recording averages 41 reports per second, so at 50 per second the replay runs about 1.2 times faster, and the report times run ahead of the clock by about 12 minutes per hour. `--original-time` sends the times of 5 November instead.
 - 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway.
   - 4,471 of them also have the same position. They are copies, as if two stations heard one ship, and tracker saves each of them once.
