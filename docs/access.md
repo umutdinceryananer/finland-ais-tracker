@@ -13,7 +13,9 @@ Only the bastion takes SSH from outside, on 193.40.156.144, and only from the ad
 The machines take the keys in `terraform/ssh-keys/` only when they are made. They ignore later cloud-init changes on purpose, so that a change never rebuilds a machine. So adding a member takes three steps:
 
 1. In a merge request, add the member's public key as `terraform/ssh-keys/<name>.pub`, copied from their GitLab profile. Public keys are not secret. Add their home address to `admin` in `terraform/access.tf`, and their two rules to the bastion's `rules` list. Another member reviews it.
-2. Apply it. Until the Terraform pipeline (#5) is on main, that is `terraform apply` from a laptop. The apply ends with `Provider produced inconsistent result`, because Waldur returns the rules in its own order. The rules in Waldur are right. Put the `rules` list in the order that `terraform state show waldur_openstack_security_group.bastion` shows, and check that `terraform plan` finds no changes.
+2. Merge it. The job `apply` of the pipeline on main applies it (#5). Waldur returns the rules in an order of its own, and the provider compares them by position, so two things can happen. Both are harmless, and the rules in Waldur are right:
+   - The job `plan` of the merge request says that Waldur has the rules of a group in another order. Then put that group's list in `terraform/access.tf` in the order of the job log before the merge, with the new rules last. Otherwise the apply makes Waldur set every rule of the group again, or `apply` stops because of a group that the merge request does not touch.
+   - `apply` ends with `Provider produced inconsistent result`. Start the job again. It then finds the same rules in another order, which it does not apply, and ends well.
 3. Put the key on the four running machines. Running it again adds nothing:
    ```
    key=$(cat terraform/ssh-keys/<name>.pub)

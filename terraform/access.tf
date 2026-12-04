@@ -25,9 +25,11 @@ resource "waldur_openstack_security_group" "bastion" {
   tenant      = waldur_openstack_tenant.this.url
 
   # Waldur returns the rules in its own order, and the provider compares them by position. So
-  # this list is in Waldur's order, and an apply that changes it ends with "Provider produced
-  # inconsistent result", although the rules in Waldur are right. Then put the list in the order
-  # that terraform state show waldur_openstack_security_group.bastion shows (docs/access.md).
+  # an apply that changes this list can end with "Provider produced inconsistent result",
+  # although the rules in Waldur are right, and the next plan then shows the same rules in
+  # another order. The pipeline does not count or apply such an update, and its job log lists
+  # Waldur's order (plan-summary.jq). Before the list really changes, put it in that order, so
+  # that Waldur sets only the rule that is new (docs/access.md).
   rules = [
     merge(local.ping, { cidr = local.admin.nastya }),
     merge(local.ssh, { cidr = local.admin.nastya }),
@@ -61,13 +63,13 @@ resource "waldur_openstack_security_group" "app" {
   description = "HTTPS to the app on 8443 from TalTech"
   tenant      = waldur_openstack_tenant.this.url
 
-  # Waldur returns these in an order of its own, and the order can change by itself: on
-  # 2 December it changed twice within hours, with the same rule ids. The provider compares the
-  # rules by position, so a plan then wants to update the group although the rules are the same.
-  # Do not apply such a plan, because Waldur then sets every rule again. Put local.taltech in the
-  # order of the values on the left of the plan's arrows instead. After an apply that ends with
-  # "Provider produced inconsistent result", use the order that
-  # terraform state show waldur_openstack_security_group.app shows.
+  # Waldur returns these in an order of its own, and the order changes by itself: twice within
+  # hours on 2 December and twice again on 4 December, with the same rule ids. The provider
+  # compares the rules by position, so a plan then wants to update the group although the rules
+  # are the same. Applying that makes Waldur set every rule again. The pipeline does not count or
+  # apply such an update, and its job log lists Waldur's order (plan-summary.jq). From a laptop,
+  # do not apply it either. Before the group really changes, put local.taltech in the order of
+  # the job log, which is the order of the values on the left of the plan's arrows.
   rules = [
     for cidr in local.taltech :
     { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 8443, to_port = 8443, cidr = cidr, description = "app HTTPS from TalTech" }
