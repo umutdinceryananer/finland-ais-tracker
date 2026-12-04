@@ -50,7 +50,7 @@ Set up on 29 November (#20). Umut signed his own certificate as root on k3s-1. W
 
 ### A member who already has access
 
-3. Add the new member to `cluster/members.yaml` in a merge request. Another member reviews it. Until main applies it, apply `cluster/` with the command at the top of `cluster/kustomization.yaml`.
+3. Add the new member to `cluster/members.yaml` in a merge request. Another member reviews it. The job `cluster` of the pipeline on main applies it.
 4. Sign the request on k3s-1, and send back the certificate and the cluster's CA certificate. Neither is secret:
    ```
    ssh -J ubuntu@193.40.156.144 ubuntu@192.168.42.218 "sudo sh -s -- <user> $(base64 < <user>.csr | tr -d '\n')" < scripts/sign-member.sh > <user>.crt
