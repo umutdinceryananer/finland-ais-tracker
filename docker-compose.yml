@@ -1,0 +1,13 @@
+# RabbitMQ for local development only.
+# AMQP on localhost:5672, management UI on http://localhost:15672 (guest / guest).
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
