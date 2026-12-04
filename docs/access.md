@@ -8,7 +8,7 @@ Every member is a Maintainer in the five repos (#14). A Maintainer adds a new me
 
 ## Tenant and SSH
 
-Only the bastion takes SSH from outside, on 193.40.156.144, and only from the addresses in `terraform/access.tf` (#6). p. 7 allows TalTech, the VPN and the members' homes. The k3s machines are reached through the bastion. Everyone logs in as `ubuntu`, each with their own key. Umut and Nastya since 29 November, Nikolai since 4 December with the one key on his GitLab profile that has not expired. Nikolai and Barış come in from the campus network, which `admin.umut` already allows, until they send their home addresses. Barış's key goes in once it is on his GitLab profile.
+Only the bastion takes SSH from outside, on 193.40.156.144, and only from the addresses in `terraform/access.tf` (#6). p. 7 allows TalTech, the VPN and the members' homes. The k3s machines are reached through the bastion. Everyone logs in as `ubuntu`, each with their own key. Umut and Nastya since 29 November, Nikolai and Barış since 4 December, each with a key from their GitLab profile; Nikolai's is the one there that has not expired. Nikolai and Barış come in from the campus network, which `admin.umut` already allows, until they send their home addresses.
 
 The machines take the keys in `terraform/ssh-keys/` only when they are made. They ignore later cloud-init changes on purpose, so that a change never rebuilds a machine. So adding a member takes three steps:
 
