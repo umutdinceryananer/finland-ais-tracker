@@ -552,7 +552,7 @@
    "id": 14,
    "targets": [
     {
-     "expr": "count(rabbitmq_identity_info)",
+     "expr": "count(count by (rabbitmq_node) (rabbitmq_identity_info)) or vector(0)",
      "legendFormat": "",
      "refId": "A",
      "datasource": {
@@ -590,7 +590,8 @@
       "lastNotNull"
      ]
     }
-   }
+   },
+   "description": "The nodes that report, counted by name, because Alloy scrapes each one twice (data/rabbitmq and rabbitmq-queues)"
   },
   {
    "type": "timeseries",
@@ -653,7 +654,7 @@
    "id": 16,
    "targets": [
     {
-     "expr": "sum(cnpg_collector_up)",
+     "expr": "sum(cnpg_collector_up) or vector(0)",
      "legendFormat": "",
      "refId": "A",
      "datasource": {

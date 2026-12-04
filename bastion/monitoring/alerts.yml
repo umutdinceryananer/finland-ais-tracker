@@ -98,10 +98,15 @@ groups:
           description: >-
             The pod has not been running for ten minutes. kubectl describe pod shows why.
 
+  # Both rules count what answers. When nothing answers, count gives no value at all instead of 0,
+  # and the alert would stay silent, so "or vector(0)" makes it 0.
   - name: data
     rules:
+      # Alloy scrapes each node twice (cluster/monitoring.yaml): as data/rabbitmq, and as
+      # rabbitmq-queues for the messages of each queue. Both bring rabbitmq_identity_info, so the
+      # nodes are counted by name.
       - alert: RabbitMQNodeMissing
-        expr: count(rabbitmq_identity_info) < 3
+        expr: (count(count by (rabbitmq_node) (rabbitmq_identity_info)) or vector(0)) < 3
         for: 3m
         labels:
           severity: critical
@@ -111,7 +116,7 @@ groups:
             The quorum queues keep working with two of three nodes, but not with one.
 
       - alert: PostgresInstanceDown
-        expr: count(cnpg_collector_up == 1) < 2
+        expr: (count(cnpg_collector_up == 1) or vector(0)) < 2
         for: 3m
         labels:
           severity: critical
