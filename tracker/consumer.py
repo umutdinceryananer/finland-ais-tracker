@@ -16,6 +16,7 @@ from .config import (
     ROUTING_KEY,
     database_url,
     log_level,
+    migrate_on_start,
     pool_size,
     prefetch,
     rabbitmq_url,
@@ -97,10 +98,12 @@ async def main() -> None:
             command_timeout=COMMAND_TIMEOUT,
         )
         connection = await aio_pika.connect_robust(rabbitmq_url())
-        async with pool.acquire() as conn:
-            applied = await migrate(conn)
-        if applied:
-            log.info("applied %s", ", ".join(applied))
+        # In the cluster a Job has applied the migrations before this pod started.
+        if migrate_on_start():
+            async with pool.acquire() as conn:
+                applied = await migrate(conn)
+            if applied:
+                log.info("applied %s", ", ".join(applied))
         channel = await connection.channel()
         await channel.set_qos(prefetch_count=prefetch())
         _, queue = await declare(channel)

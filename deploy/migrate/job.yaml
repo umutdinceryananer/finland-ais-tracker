@@ -1,0 +1,42 @@
+# Applies the SQL files in migrations/ that the database does not have yet. The deploy deletes
+# the Job of the last deploy, starts this one and waits until it has succeeded. Only then does
+# it replace the pods. It runs the image of the commit, so a commit migrates with its own files.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tracker-migrate
+  labels:
+    app.kubernetes.io/name: tracker-migrate
+spec:
+  # Run once. A failed migration fails the deploy, and the old version keeps running.
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tracker-migrate
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: migrate
+          image: app
+          command: ["python", "-m", "tracker.migrate"]
+          # DATABASE_URL as the role that owns the database, so it may make and change tables
+          # (infra #22).
+          envFrom:
+            - secretRef:
+                name: postgres-tracker
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

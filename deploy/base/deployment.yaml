@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker
+  labels:
+    app.kubernetes.io/name: tracker
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tracker
+  # tracker answers no requests, so Kubernetes cannot ask it whether it is well. Instead a new
+  # pod counts only after it has run for 15 s. A pod that stops right after its start, as with a
+  # wrong password, never gets that far, and the deploy then puts the version before back.
+  minReadySeconds: 15
+  # A new pod starts first, and an old one stops only when the new one counts. Two versions
+  # reading the queue at once is fine: a report that reaches both is saved once.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tracker
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tracker
+          image: app
+          # RABBITMQ_URL: the namespace's own RabbitMQ vhost (infra #21). DATABASE_URL: the
+          # namespace's database through pg-rw, the primary, as the role that owns it
+          # (infra #22). One pod opens at most 5 connections (DB_POOL_SIZE) of the 50 that the
+          # database allows in all.
+          envFrom:
+            - secretRef:
+                name: rabbitmq
+            - secretRef:
+                name: postgres-tracker
+          # Memory is tight in the cluster (infra docs/decisions.md, Memory estimate). tracker
+          # holds at most 50 reports at a time (PREFETCH), which is little. To be measured in
+          # staging under load.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

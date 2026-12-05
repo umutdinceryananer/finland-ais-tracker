@@ -45,3 +45,13 @@ def log_level() -> int:
 def retry_seconds() -> float:
     """How long to wait before a failed write goes back on the queue."""
     return float(os.environ.get("RETRY_SECONDS", "1"))
+
+
+def migrate_on_start() -> bool:
+    """Whether tracker applies its migrations when it starts.
+
+    On a laptop it does, so `python -m tracker` makes its own tables. In the cluster a Job
+    applies them before the new pods start (deploy/migrate/), and the image sets
+    MIGRATE_ON_START=0.
+    """
+    return os.environ.get("MIGRATE_ON_START", "1") != "0"
