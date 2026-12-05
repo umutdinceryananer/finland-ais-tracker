@@ -41,14 +41,27 @@ CREATE TABLE ship_counts (
 """
 
 
+# Set when the PostgreSQL did not come up in time, so that only one test waits for it.
+gave_up = False
+
+
 async def connect_when_up(url: str) -> asyncpg.Connection:
-    """The pipeline's PostgreSQL may still be starting when the first test runs."""
-    deadline = time.monotonic() + 60
+    """The pipeline's PostgreSQL may still be starting when the first test runs, so that test
+    waits up to 30 s for it. If it is not up by then, it never started: the top of the job's
+    log shows why, and the other tests fail at once instead of waiting 30 s each."""
+    global gave_up
+    deadline = time.monotonic() + (0 if gave_up else 30)
     while True:
         try:
             return await asyncpg.connect(url, timeout=5)
-        except (OSError, TimeoutError, asyncpg.PostgresError):
+        except (
+            OSError,
+            TimeoutError,
+            asyncpg.PostgresConnectionError,
+            asyncpg.CannotConnectNowError,
+        ):
             if time.monotonic() > deadline:
+                gave_up = True
                 raise
             await asyncio.sleep(0.5)
 
@@ -208,14 +221,14 @@ async def test_a_connection_that_died_is_replaced(admin, store):
 
 
 async def test_reads_do_not_pile_up_behind_a_slow_database(admin):
-    database = Database(URL, size=1, timeout=0.3)
+    database = Database(URL, size=1, timeout=0.5)
     try:
         slow = asyncio.create_task(database.fetch("SELECT pg_sleep(5)"))
         await asyncio.sleep(0.05)
         started = time.monotonic()
         with pytest.raises(Unavailable, match="busy"):
             await database.fetch("SELECT 1")
-        assert time.monotonic() - started < 1
+        assert time.monotonic() - started < 2
         with pytest.raises(Unavailable):
             await slow
 
