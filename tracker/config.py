@@ -6,7 +6,9 @@ QUEUE = "ais.reports"
 ROUTING_KEY = "report"
 
 # A query on a connection to a rebooted PostgreSQL gets no answer. Give up
-# after 10 seconds and let RabbitMQ deliver the report again.
+# after 10 seconds and let RabbitMQ deliver the report again. A connection to
+# RabbitMQ or PostgreSQL that is taken and then gets no answer is given up after
+# as long, so tracker stops and starts again instead of waiting without end.
 CONNECT_TIMEOUT = 10
 COMMAND_TIMEOUT = 10
 
@@ -55,3 +57,13 @@ def migrate_on_start() -> bool:
     MIGRATE_ON_START=0.
     """
     return os.environ.get("MIGRATE_ON_START", "1") != "0"
+
+
+def ready_file() -> str | None:
+    """The file that tracker writes once it reads the queue, and removes when it stops.
+
+    tracker answers no requests, so in the cluster Kubernetes looks for this file to know that
+    a new pod works (deploy/base/deployment.yaml). Not set on a laptop, and then no file is
+    written.
+    """
+    return os.environ.get("READY_FILE") or None

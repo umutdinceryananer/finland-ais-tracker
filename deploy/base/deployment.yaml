@@ -8,9 +8,11 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: tracker
-  # tracker answers no requests, so Kubernetes cannot ask it whether it is well. Instead a new
-  # pod counts only after it has run for 15 s. A pod that stops right after its start, as with a
-  # wrong password, never gets that far, and the deploy then puts the version before back.
+  # tracker answers no requests, so Kubernetes cannot ask it whether it is well. Instead tracker
+  # writes the file READY_FILE once it reads the queue, and a new pod counts only after that
+  # file has been there for 15 s. A pod that cannot reach RabbitMQ or PostgreSQL, or that stops
+  # right after its start, as with a wrong password, never gets that far, and the deploy then
+  # puts the version before back.
   minReadySeconds: 15
   # A new pod starts first, and an old one stops only when the new one counts. Two versions
   # reading the queue at once is fine: a report that reaches both is saved once.
@@ -40,6 +42,13 @@ spec:
                 name: rabbitmq
             - secretRef:
                 name: postgres-tracker
+          env:
+            - name: READY_FILE
+              value: /run/tracker/ready
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/run/tracker/ready"]
+            periodSeconds: 5
           # Memory is tight in the cluster (infra docs/decisions.md, Memory estimate). tracker
           # holds at most 50 reports at a time (PREFETCH), which is little. To be measured in
           # staging under load.
@@ -54,3 +63,13 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: run
+              mountPath: /run/tracker
+      volumes:
+        # The only place tracker writes to, for READY_FILE, as the rest of its file system is
+        # read-only.
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
