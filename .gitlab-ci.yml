@@ -1,0 +1,29 @@
+# watch's pipeline: its own tests, then the shared build and deploy (infra #23, ci/README.md).
+# A merge to main deploys to staging, a tag v* deploys that commit to production.
+include:
+  - project: umutya/iti8801-rebased-infra
+    ref: main
+    file: ci/service.yml
+
+test:
+  stage: test
+  image: python:3.13-slim
+  # A PostgreSQL only for this job, for the tests of the queries (tests/test_store.py). It is
+  # the version that the cluster runs.
+  services:
+    - name: postgres:18
+      variables:
+        POSTGRES_PASSWORD: watch
+        # The data goes into memory, /dev/shm, and not onto the runner's disk. On 5 December the
+        # shared runner's disk had room only for root: initdb, which runs as the user postgres,
+        # stopped with "No space left on device", in the image's volume (jobs 501121 and
+        # 501145) and in the container's own file system (job 501148), while pip in the job's
+        # container still installed. /dev/shm is small, 64 MB unless the runner says otherwise,
+        # so the write-ahead log is kept in files of 1 MB and not of the usual 16 MB.
+        PGDATA: /dev/shm/pgdata
+        POSTGRES_INITDB_ARGS: --wal-segsize=1
+  variables:
+    TEST_DATABASE_URL: postgresql://postgres:watch@postgres:5432/postgres
+  script:
+    - pip install --quiet -r requirements-dev.txt
+    - pytest

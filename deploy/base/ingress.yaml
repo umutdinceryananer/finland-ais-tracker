@@ -1,0 +1,46 @@
+# Traefik sends these paths on the app's name to watch, over HTTPS on 8443 with the app's
+# certificate (infra #17). staging and production put in the name.
+#
+# Only what watch serves is listed, and not everything under /. So /healthz on the app's name
+# stays ingest's alone: the load generator asks it before a run, and must never get watch's
+# answer in its place.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: watch
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  rules:
+    - host: NAME
+      http:
+        paths:
+          - path: /v1/positions
+            pathType: Exact
+            backend:
+              service:
+                name: watch
+                port:
+                  name: http
+          - path: /v1/ships
+            pathType: Prefix
+            backend:
+              service:
+                name: watch
+                port:
+                  name: http
+          # The map page and its files.
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: watch
+                port:
+                  name: http
+          - path: /static
+            pathType: Prefix
+            backend:
+              service:
+                name: watch
+                port:
+                  name: http

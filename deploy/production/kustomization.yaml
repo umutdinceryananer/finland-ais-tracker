@@ -1,0 +1,30 @@
+# production: two pods on two different machines, on ships.yananer.dev. While one machine is
+# down, the other pod answers.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: Deployment
+      name: watch
+    patch: |-
+      - op: add
+        path: /spec/replicas
+        value: 2
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: watch
+  - target:
+      kind: Ingress
+      name: watch
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: ships.yananer.dev

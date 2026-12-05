@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship Tracker</title>
+<!--
+  A page that stands in for the map until the map is written (README, The map page).
+  It asks /v1/positions every 2 seconds and lists the ships with the newest reports, which is
+  enough to see that reports arrive all the way from ingest. The map replaces this file.
+-->
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 2rem; color: #1f2933; }
+  h1 { font-size: 1.3rem; }
+  table { border-collapse: collapse; margin-top: 1rem; }
+  th, td { padding: 0.2rem 0.9rem 0.2rem 0; text-align: right; font-variant-numeric: tabular-nums; }
+  th { border-bottom: 1px solid #9aa5b1; font-weight: 600; }
+  #state.late { color: #b42318; }
+</style>
+</head>
+<body>
+<h1>Ship Tracker</h1>
+<p id="state">Asking for the positions.</p>
+<table>
+  <thead>
+    <tr><th>MMSI</th><th>Report</th><th>Latitude</th><th>Longitude</th><th>Knots</th><th>Course</th></tr>
+  </thead>
+  <tbody id="ships"></tbody>
+</table>
+<script>
+  const state = document.getElementById("state");
+  const rows = document.getElementById("ships");
+  const clock = (seconds) => new Date(seconds * 1000).toISOString().slice(11, 19) + " UTC";
+  const cell = (value) => "<td>" + (value ?? "") + "</td>";
+  let lastRead = 0;
+  let unchanged = 0;
+
+  async function show() {
+    try {
+      const answer = await fetch("/v1/positions");
+      if (!answer.ok) throw new Error("status " + answer.status);
+      const { read_at, ships } = await answer.json();
+      // The reports of a replayed recording run ahead of the clock, so "newest" is measured
+      // against the other reports and never against the time now.
+      ships.sort((a, b) => b.time - a.time);
+      // watch reads the positions every 2 seconds. When read_at stands still, the database does
+      // not answer, and these are the positions from before.
+      unchanged = read_at === lastRead ? unchanged + 1 : 0;
+      lastRead = read_at;
+      const late = unchanged >= 5;
+      state.textContent = ships.length + " ships. Positions read at " + clock(read_at) +
+        (late ? ", and not since." : ".");
+      state.className = late ? "late" : "";
+      rows.innerHTML = ships.slice(0, 20).map((ship) =>
+        "<tr>" + cell(ship.mmsi) + cell(clock(ship.time)) + cell(ship.lat.toFixed(4)) +
+        cell(ship.lon.toFixed(4)) + cell(ship.sog) + cell(ship.cog) + "</tr>").join("");
+    } catch (error) {
+      state.textContent = "No positions: " + error.message + ".";
+      state.className = "late";
+    }
+  }
+
+  show();
+  setInterval(show, 2000);
+</script>
+</body>
+</html>
