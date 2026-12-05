@@ -1,3 +1,11 @@
 -r requirements.txt
-pytest>=8,<9
-httpx>=0.27,<1
+pytest==8.4.2
+httpx==0.29.0
+
+# What these two bring with them.
+certifi==2026.11.20
+httpcore==1.0.9
+iniconfig==2.3.1
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.0

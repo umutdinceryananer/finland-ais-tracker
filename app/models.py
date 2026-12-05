@@ -28,7 +28,7 @@ class Report(BaseModel):
 
     @property
     def message_id(self) -> str:
-        """Stable ID based on MMSI, time, and position for tracker deduplication."""
+        """The id that the sender gets back: MMSI and time. tracker does not use it as its key."""
         return f"{self.mmsi}:{self.time}"
 
 

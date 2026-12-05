@@ -78,7 +78,12 @@ class Publisher:
                 mandatory=True,
                 timeout=self._timeout,
             )
-        except (asyncio.TimeoutError, OSError, aio_pika.exceptions.AMQPException) as exc:
+        except (
+            asyncio.TimeoutError,
+            OSError,
+            aio_pika.exceptions.AMQPException,
+            aio_pika.exceptions.ChannelInvalidStateError,
+        ) as exc:
             log.warning("publish failed: %r", exc)
             raise PublishError(str(exc) or exc.__class__.__name__) from exc
 

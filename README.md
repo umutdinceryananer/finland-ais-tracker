@@ -70,7 +70,7 @@ Send a report:
 ```
 curl -i -X POST localhost:8000/v1/reports \
   -H 'Content-Type: application/json' \
-  -d '{"mmsi": 230123456, "time": 1730800000, "lat": 59.95, "lon": 24.9, "sog": 11.2, "cog": 90.5, "heading": 511}'
+  -d '{"mmsi": 230123456, "source": "recording", "time": 1730800000, "lat": 59.95, "lon": 24.9, "sog": 11.2, "cog": 90.5, "heading": 511}'
 ```
 
 Expected: `HTTP/1.1 202 Accepted` and `{"status":"accepted","id":"230123456:1730800000"}`. The message is now in the queue `ais.reports`, visible in the management UI under Queues.
@@ -84,6 +84,7 @@ The fields follow a Digitraffic `vessels-v2/<mmsi>/location` message, so the loa
 | Field | Required | Meaning |
 |---|---|---|
 | `mmsi` | yes | 9-digit ship ID |
+| `source` | yes | where the report comes from: `recording` or `live` |
 | `time` | yes | when the position was measured, epoch seconds |
 | `lat`, `lon` | yes | position in degrees |
 | `sog` | no | speed over ground, knots |
@@ -97,7 +98,7 @@ Other fields are ignored.
 
 - exchange `ais.reports` (direct, durable), routing key `report`
 - queue `ais.reports`, a quorum queue
-- persistent messages, JSON body, `message_id` = `<MMSI>:<time>:<position>`
+- persistent messages, JSON body, `message_id` = `<MMSI>:<time>`
 
 `tracker` reads this queue.
 
