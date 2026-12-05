@@ -16,6 +16,11 @@ test:
   # two queries of "loadgen check" (tests/test_check.py).
   services:
     - name: postgres:18
+      # Between two checkpoints the write-ahead log grows up to max_wal_size, 1 GB unless told
+      # otherwise, and PostgreSQL keeps up to min_wal_size of it, 80 MB, for reuse. In 64 MB of
+      # /dev/shm, of which an empty PostgreSQL 18 takes 32 MB already (review of tracker !2), it
+      # must stay much smaller.
+      command: ["postgres", "-c", "max_wal_size=8MB", "-c", "min_wal_size=2MB"]
       variables:
         POSTGRES_PASSWORD: loadgen
         # The data goes into memory, /dev/shm, and not onto the runner's disk. On 5 December the
