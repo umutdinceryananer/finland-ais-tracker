@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep the Waldur API token alive
+Documentation=https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/bastion/waldur-keepalive/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/waldur-keepalive
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

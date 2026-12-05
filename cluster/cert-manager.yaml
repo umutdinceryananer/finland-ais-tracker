@@ -1,0 +1,55 @@
+# cert-manager gets the app's HTTPS certificate from Let's Encrypt and renews it (issue #17).
+# TalTech drops port 80, so instead of answering on it, cert-manager proves that we own the name
+# with a TXT record that it writes in Cloudflare, where yananer.dev is (DNS-01). k3s installs the
+# chart from this HelmChart, in the version pinned here.
+#
+# The Cloudflare token is the Secret cloudflare-api-token in the namespace cert-manager. It never
+# goes into git: the job "cluster" in .gitlab-ci.yml makes it from the CI variable
+# CLOUDFLARE_API_TOKEN. The issuers and the certificate are in tls/.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cert-manager
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: cert-manager
+  namespace: kube-system
+spec:
+  repo: https://charts.jetstack.io
+  chart: cert-manager
+  version: v1.21.3
+  targetNamespace: cert-manager
+  valuesContent: |-
+    crds:
+      enabled: true
+      # Uninstalling the chart keeps the CRDs, and with them the certificates.
+      keep: true
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 192Mi
+    webhook:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 96Mi
+    cainjector:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 192Mi
+    startupapicheck:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 64Mi

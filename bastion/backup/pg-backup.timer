@@ -1,0 +1,10 @@
+[Unit]
+Description=Dump PostgreSQL every hour (issue #30)
+
+[Timer]
+OnCalendar=*-*-* *:05:00
+# After the bastion was off at five past, the missed dump runs as soon as it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

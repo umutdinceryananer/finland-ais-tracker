@@ -1,0 +1,29 @@
+#cloud-config
+# A k3s server (issue #7). With an empty server_url this machine starts the cluster; otherwise it
+# joins the server at server_url. Waldur keeps this file unencrypted, so the token is rotated once
+# the cluster is up.
+
+ssh_authorized_keys:
+%{ for key in ssh_keys ~}
+  - ${key}
+%{ endfor ~}
+
+write_files:
+  - path: /etc/rancher/k3s/config.yaml
+    permissions: "0600"
+    content: |
+      token: ${token}
+%{ if server_url == "" ~}
+      cluster-init: true
+%{ else ~}
+      server: ${server_url}
+%{ endif ~}
+      tls-san:
+%{ for san in tls_sans ~}
+        - ${san}
+%{ endfor ~}
+
+runcmd:
+  # The install script from the same release tag as the binary, so both stay the same.
+  - curl -sfL "https://raw.githubusercontent.com/k3s-io/k3s/${k3s_version}/install.sh" -o /root/k3s-install.sh
+  - INSTALL_K3S_VERSION="${k3s_version}" INSTALL_K3S_EXEC=server sh /root/k3s-install.sh

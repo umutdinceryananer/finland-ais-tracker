@@ -1,0 +1,24 @@
+# Issue #2, test T1: keepalived moves the VIP between the two test machines.
+# Fill in NAME, PRIORITY, SELF and PEER per machine. The machine with the higher priority holds the VIP.
+# Unicast, because cloud networks may drop VRRP multicast. The security group must allow
+# protocol 112 between the machines, and each machine's port must allow the VIP as an
+# allowed address pair (Waldur: POST openstack-instances/<uuid>/update_allowed_address_pairs/).
+
+global_defs {
+    router_id NAME
+}
+
+vrrp_instance app {
+    state BACKUP
+    interface ens3
+    virtual_router_id 42
+    priority PRIORITY
+    advert_int 1
+    unicast_src_ip SELF
+    unicast_peer {
+        PEER
+    }
+    virtual_ipaddress {
+        192.168.42.10/24 dev ens3
+    }
+}

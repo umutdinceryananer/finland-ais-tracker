@@ -1,0 +1,66 @@
+# The accounts that the service pipelines deploy with (#23), one in production and one in staging.
+# Each may change only its own namespace. Kubernetes' built-in role "edit" lets it change
+# Deployments, Services, Jobs, ConfigMaps and Secrets there, but not roles, quotas or the
+# namespace itself. Only the job for this folder uses the runner's own account, which may change
+# anything (deploy-runner.yaml).
+#
+# The tokens are the Secrets below. bastion/gitlab-runner/README.md says how they get into the
+# kubeconfigs on the bastion. All jobs on the bastion run as one user, so this keeps a mistake in
+# a staging deploy away from production, but it is not a wall against a job that wants more.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deploy
+  namespace: production
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deploy
+  namespace: production
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: deploy
+    namespace: production
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deploy-token
+  namespace: production
+  annotations:
+    kubernetes.io/service-account.name: deploy
+type: kubernetes.io/service-account-token
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: deploy
+  namespace: staging
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: deploy
+  namespace: staging
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+  - kind: ServiceAccount
+    name: deploy
+    namespace: staging
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: deploy-token
+  namespace: staging
+  annotations:
+    kubernetes.io/service-account.name: deploy
+type: kubernetes.io/service-account-token

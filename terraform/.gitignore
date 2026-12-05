@@ -5,4 +5,6 @@
 *.tfstate.*
 # Variable files can hold secrets
 *.tfvars
+# A saved plan holds the tokens in plain text
+*.tfplan
 crash.log

@@ -1,0 +1,37 @@
+# How the bastion's hourly backup (issue #30, bastion/backup/) reaches PostgreSQL: the NodePort
+# 30432 on every machine's internal address leads to the primary. It selects the primary the way
+# pg-rw does, so it follows a failover. Only the tenant's own machines reach a NodePort: from
+# outside, the machines take only 8443 (terraform/access.tf), and Waldur's default group lets in
+# only the tenant's machines. PostgreSQL still asks for the role backup's password, over TLS.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pg-backup
+  namespace: data
+spec:
+  type: NodePort
+  selector:
+    cnpg.io/cluster: pg
+    cnpg.io/instanceRole: primary
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+      nodePort: 30432
+---
+# The backup's role. pg_read_all_data lets it read every table and nothing else, and
+# scripts/postgres_users.sh lets it connect to production and staging. Its password is the Secret
+# pg-backup, which that script makes from the CI variable POSTGRES_BACKUP_PASSWORD.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: backup
+  namespace: data
+spec:
+  cluster:
+    name: pg
+  name: backup
+  login: true
+  inRoles: [pg_read_all_data]
+  passwordSecret:
+    name: pg-backup

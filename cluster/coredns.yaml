@@ -1,0 +1,11 @@
+# CoreDNS, which k3s installs, with two pods (issue #17). k3s starts it with one pod. Its own
+# manifest leaves the number of pods out, so k3s keeps this number when it restarts or upgrades,
+# and its topology spread already puts the two pods on different machines. Only the number of
+# pods is set here; k3s owns the rest of this Deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  replicas: 2

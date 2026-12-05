@@ -1,0 +1,182 @@
+# Terraform for the tenant and the machines (issue #5).
+#
+# A merge request that changes terraform/ runs a plan, and the merge request page shows how many
+# resources it adds, changes and deletes. A merge to main applies the plan, but stops when the plan
+# would delete or replace anything. Then a member reads the job log and starts the manual job
+# apply-with-deletions.
+#
+# The tokens come from the masked CI variables TF_VAR_waldur_token and TF_VAR_k3s_token, see
+# docs/decisions.md. A saved plan holds them in plain text, so the plan file is never kept as an
+# artifact and is deleted at the end of every job. Only the counts go to the merge request.
+#
+# Waldur returns a security group's rules in an order of its own, and that order changes by
+# itself. A plan then wants to set the same rules again (docs/decisions.md, Terraform pipeline).
+# The counts leave such an update out, the job log names the group, and no job applies it.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - plan
+  - apply
+  - cluster
+
+default:
+  image:
+    name: hashicorp/terraform:1.16.2 # the same version as on our laptops
+    entrypoint: [""]
+
+variables:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+
+.terraform:
+  before_script:
+    - cd terraform
+    # The same GitLab-managed state as on our laptops, opened with the job's own token.
+    - export TF_HTTP_ADDRESS="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/terraform/state/tenant"
+    - export TF_HTTP_LOCK_ADDRESS="${TF_HTTP_ADDRESS}/lock" TF_HTTP_LOCK_METHOD=POST
+    - export TF_HTTP_UNLOCK_ADDRESS="${TF_HTTP_ADDRESS}/lock" TF_HTTP_UNLOCK_METHOD=DELETE
+    - export TF_HTTP_USERNAME=gitlab-ci-token TF_HTTP_PASSWORD="${CI_JOB_TOKEN}"
+    - apk add --no-cache jq > /dev/null
+    - terraform init
+  after_script:
+    - rm -f terraform/plan.tfplan
+
+.terraform-changes: &terraform-changes
+  - terraform/**/*
+  - .gitlab-ci.yml
+
+# Makes the plan and counts what it does (terraform/plan-summary.jq). summary.json holds the
+# counts and, for a group whose rules Waldur returns in another order, those rules. plan.json is
+# the counts alone, for the merge request page. A summary without counts fails the job, so that
+# no later check runs on nothing.
+.plan: &plan
+  - terraform plan -lock-timeout=5m -out=plan.tfplan
+  - terraform show -json plan.tfplan | jq -f plan-summary.jq > summary.json
+  - jq -e '{create, update, delete}' summary.json > plan.json
+  - cat plan.json
+  - |
+    jq -r '.reordered[] |
+      "Waldur returns the rules of \(.address) in another order than terraform/access.tf has them.",
+      "They are the same rules, so the counts above leave this out and the pipeline does not apply it.",
+      "The order in Waldur now:",
+      (.rules[] | "  " + .)' summary.json
+
+# Keeps a job from setting a group's rules again only because Waldur returns them in another
+# order. When the plan changes nothing else, there is nothing to apply and the job ends well.
+.keep-rules: &keep-rules
+  - |
+    if [ "$(jq '.reordered | length' summary.json)" -gt 0 ]; then
+      if [ "$(jq '.create + .update + .delete' summary.json)" -gt 0 ]; then
+        echo "The plan also changes other things, and applying it would set the rules above again."
+        echo "So nothing was applied. Put those rules in terraform/access.tf in Waldur's order and merge again."
+        exit 1
+      fi
+      echo "The plan changes nothing else, so there is nothing to apply."
+      exit 0
+    fi
+
+plan:
+  extends: .terraform
+  stage: plan
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *terraform-changes
+  script:
+    - terraform fmt -check -recursive
+    - terraform validate
+    - *plan
+    - rm -f plan.tfplan
+  artifacts:
+    reports:
+      terraform: terraform/plan.json
+
+apply:
+  extends: .terraform
+  stage: apply
+  resource_group: terraform
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *terraform-changes
+  script:
+    - *plan
+    - |
+      if [ "$(jq .delete summary.json)" -gt 0 ]; then
+        echo "The plan deletes or replaces resources, so nothing was applied."
+        echo "Read the plan above. If it is right, start the job apply-with-deletions."
+        exit 1
+      fi
+    - *keep-rules
+    - terraform apply -lock-timeout=5m plan.tfplan
+
+apply-with-deletions:
+  extends: .terraform
+  stage: apply
+  resource_group: terraform
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: *terraform-changes
+      when: manual
+      allow_failure: true
+  script:
+    - *plan
+    - *keep-rules
+    - terraform apply -lock-timeout=5m plan.tfplan
+
+# The cluster's own parts in cluster/ (issue #20): namespaces, limits, the deploy accounts and the
+# add-ons, like Traefik's settings, cert-manager (#17), RabbitMQ (#21) and PostgreSQL (#22). A
+# merge to main that changes cluster/ applies it. The job runs on the deploy runner on the
+# bastion (#19), the only place that reaches the cluster API, with the runner's own account. A
+# merge request cannot reach that runner, so a reviewer reads the YAML; the log of this job shows
+# what changed.
+cluster:
+  stage: cluster
+  tags: [deploy]
+  resource_group: cluster
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes:
+        - cluster/**/*
+        - scripts/rabbitmq_users.sh
+        - scripts/rabbitmq_dead_letter.sh
+        - scripts/postgres_users.sh
+        - .gitlab-ci.yml
+  script:
+    # The diff only shows in the log what is about to change; it never stops the job. It fails for
+    # objects in a namespace that this same change adds, and apply catches every real error.
+    - kubectl diff --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/ || true
+    - kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/
+    # cert-manager's Cloudflare token (#17), from the masked and protected CI variable
+    # CLOUDFLARE_API_TOKEN. It goes through pipes, so it never shows on a command line. Without
+    # the variable the Secret stays as it is.
+    - |
+      if [ -n "$CLOUDFLARE_API_TOKEN" ]; then
+        printf '%s' "$CLOUDFLARE_API_TOKEN" |
+          kubectl -n cert-manager create secret generic cloudflare-api-token --from-file=api-token=/dev/stdin --dry-run=client -o yaml |
+          kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -f -
+      else
+        echo "CLOUDFLARE_API_TOKEN is not set, so the Secret cloudflare-api-token stays as it is."
+      fi
+    # These folders need CRDs and webhooks that come up only after the apply above: cert-manager's
+    # for tls/ and rabbitmq-operator/, the RabbitMQ operator's for rabbitmq/ and CloudNativePG's for
+    # postgres/. On the first run they are still starting, so each folder is tried again for 5
+    # minutes, in this order.
+    - |
+      for dir in cluster/tls/ cluster/rabbitmq-operator/ cluster/rabbitmq/ cluster/postgres/; do
+        kubectl diff --server-side --force-conflicts --field-manager=gitlab-ci -k "$dir" || true
+        timeout 300 sh -c "until kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k $dir; do sleep 15; done"
+      done
+    # RabbitMQ's vhosts and users, and the Secret rabbitmq in production and staging (#21). A first
+    # install takes a few minutes.
+    - kubectl -n data wait --for=condition=ClusterAvailable rabbitmqcluster/rabbitmq --timeout=600s
+    - sh scripts/rabbitmq_users.sh
+    # In both vhosts, the queue ais.reports.dead and the policy that sends a report there when
+    # RabbitMQ gives up on it, instead of dropping it (#21).
+    - sh scripts/rabbitmq_dead_letter.sh
+    # PostgreSQL's role passwords, the Secrets postgres-tracker and postgres-watch in production and
+    # staging, and which role may connect to which database (#22).
+    - kubectl -n data wait --for=condition=Ready cluster/pg --timeout=600s
+    - sh scripts/postgres_users.sh

@@ -16,7 +16,7 @@ The app itself stays small. The course points come from keeping it running under
 
 ![Ship Tracker architecture](docs/architecture.svg)
 
-A report comes in through the app address and Traefik. `ingest` puts it on RabbitMQ, `tracker` saves it once in PostgreSQL, and `watch` shows it on the map. The app address is a VIP that moves to a healthy machine, RabbitMQ keeps three copies and PostgreSQL two, so any one machine can be hard-rebooted without losing a report. The bastion holds SSH access, monitoring, the backups and the load generator.
+A report comes in through the app address and Traefik. `ingest` puts it on RabbitMQ, `tracker` saves it once in PostgreSQL, and `watch` shows it on the map. The app address is a floating IP that a watcher on the bastion moves to a healthy machine, RabbitMQ keeps three copies and PostgreSQL two, so any one machine can be hard-rebooted without losing a report. The bastion holds SSH access, monitoring, the backups and the load generator.
 
 ## Repos
 
@@ -39,7 +39,7 @@ Each service has its own pipeline and deployment, and is changed and deployed on
 | Machines | One ETAIS tenant with three k3s servers and a bastion, each 2 vCPU and 4 GB |
 | Queue | RabbitMQ with quorum queues, three copies |
 | Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are kept for 7 days |
-| App address | A VIP that keepalived moves between the machines, with the floating IP on the VIP port. HTTPS on a name under yananer.dev with Let's Encrypt |
+| App address | A floating IP on one machine's port. When that machine stops answering, a watcher on the bastion moves it to a healthy machine. HTTPS on port 8443 on a name under yananer.dev with Let's Encrypt, because TalTech blocks 80 and 443 |
 | Access | SSH only through the bastion, from TalTech, the VPN and our homes |
 | Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. Alerts go to Discord |
 | Backups | An hourly `pg_dump` to a separate volume on the bastion |
@@ -51,6 +51,15 @@ The full list, with the reasons and the sources, is in [docs/decisions.md](docs/
 
 Milestones and issues for all five repos live in the [infra repo](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/milestones). Pick an issue, and add a line to the work log for every piece of work.
 
+## How to work with it
+
+Everything here reaches the tenant through a pipeline on main, and a merge request shows what it would change first.
+
+- **Terraform**, `terraform/`: a merge request runs `terraform plan` and shows the counts on its page, with the full plan in the job log. A merge to main applies it, but stops when the plan would delete or replace something; then a member reads the plan and starts the job `apply-with-deletions`. To plan on a laptop, put the Waldur and k3s tokens into `terraform/waldur.auto.tfvars` and `terraform/k3s.auto.tfvars`, which git ignores, and run `terraform init` and `terraform plan` in `terraform/`.
+- **The cluster**, `cluster/`: a merge to main runs the job `cluster` on the deploy runner. It prints a diff, applies `cluster/` and then the folders that need CRDs from it, and sets up the users of RabbitMQ and PostgreSQL. By hand, through the tunnel in `docs/access.md`, the commands are the ones in that job.
+- **Checks**: `terraform fmt -check` and `terraform validate` in `terraform/`, `kubectl kustomize cluster/` for the manifests, and the plan on the merge request. The failure tests are in `poc/`, each with how it ran and what it showed, and their results are in `docs/decisions.md`.
+- **The services** deploy themselves with `ci/service.yml`. `ci/README.md` says how a service uses it, and `docs/deploy.md` how to deploy to production and roll back.
+
 ## In this repo
 
 - `docs/decisions.md`, every decision with its reason and sources
@@ -58,6 +67,19 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 - `docs/architecture.png`, the same diagram as a picture, for slides
 - `docs/project-idea.md`, the first pitch of the idea from 21 November. Where it and `docs/decisions.md` disagree, `docs/decisions.md` is the current one
 - `poc/ais-probe/`, the tool that measured the Digitraffic feed on 5 November and made the recording
-- Terraform, the cluster add-ons, the work log and the five process documents, as the issues add them
+- `poc/vip-test/`, the tools from the moving app address test on 28 November (#2)
+- `scripts/attach_floating_ip.py`, moves the app's floating IP to a machine's port with one Waldur API call
+- `terraform/`, the tenant, the four machines with cloud-init, the addresses and the security groups
+- `.gitlab-ci.yml`, the Terraform pipeline. A merge request shows the plan, and a merge to main applies it unless it deletes something (#5)
+- `bastion/waldur-keepalive/`, keeps the pipeline's Waldur token alive from the bastion
+- `bastion/gitlab-runner/`, the deploy runner on the bastion and its account in the cluster (#19)
+- `cluster/`, the cluster's own parts: namespaces, limits, the deploy accounts and the members' rights (#20), Traefik on 8443 and cert-manager with the app's certificate (#17), RabbitMQ (#21) and PostgreSQL (#22). A merge to main applies it
+- `scripts/rabbitmq_users.sh` and `scripts/postgres_users.sh`, the vhosts, roles and passwords of RabbitMQ and PostgreSQL, and the Secrets that give the services their addresses
+- `ci/`, the shared build and deploy that every service's pipeline includes, with an example service (#23)
+- `poc/rabbitmq-reboot-test/`, the test that hard-rebooted a machine while RabbitMQ took messages (#21)
+- `docs/access.md` and `docs/deploy.md`, two of the five process documents: how a member gets in, and how a service is deployed and rolled back
+- `scripts/sign-member.sh`, signs a member's certificate for the cluster
+- `WORKLOG.md`, the work log
+- The other three process documents, as the issues add them
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY

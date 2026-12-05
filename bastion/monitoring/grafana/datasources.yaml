@@ -1,0 +1,14 @@
+# Grafana's data sources (issue #31), both on the bastion.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    url: http://192.168.42.154:9090
+    isDefault: true
+    jsonData:
+      timeInterval: 15s
+  - name: Loki
+    uid: loki
+    type: loki
+    url: http://192.168.42.154:3100

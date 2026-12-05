@@ -1,0 +1,8 @@
+#cloud-config
+# The bastion (issues #6 and #7). For now it only takes the members' SSH keys. Monitoring, the
+# backups, the watcher and the load generator come with their own issues.
+
+ssh_authorized_keys:
+%{ for key in ssh_keys ~}
+  - ${key}
+%{ endfor ~}

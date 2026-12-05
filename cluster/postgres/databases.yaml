@@ -1,0 +1,25 @@
+# One database for each environment (issue #22), owned by its tracker role. Deleting one of these
+# objects keeps the database itself.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: production
+  namespace: data
+spec:
+  cluster:
+    name: pg
+  name: production
+  owner: tracker_production
+  databaseReclaimPolicy: retain
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: staging
+  namespace: data
+spec:
+  cluster:
+    name: pg
+  name: staging
+  owner: tracker_staging
+  databaseReclaimPolicy: retain
