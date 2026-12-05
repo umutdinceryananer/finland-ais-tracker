@@ -53,7 +53,7 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 
 ## How to run it
 
-You need Python 3.10 or newer and Docker. tracker reads the `ais.reports` queue and writes to PostgreSQL. ingest does not have to be running. PostgreSQL is published on port 5433, so a database already installed on 5432 is left alone.
+You need Python 3.13, the version in its image, or newer, and Docker. tracker reads the `ais.reports` queue and writes to PostgreSQL. ingest does not have to be running. PostgreSQL is published on port 5433, so a database already installed on 5432 is left alone.
 
 ```
 docker compose up -d --wait            # RabbitMQ on localhost:5672, PostgreSQL on localhost:5433
