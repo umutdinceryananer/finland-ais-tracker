@@ -113,8 +113,40 @@ A read is counted and never sent again. Reads change nothing, so a failed read i
 
 Each run gets a folder `runs/<UTC start time>/` with two lists:
 
-- `accepted.tsv` holds every report that ingest answered with a 2xx. A report is written as soon as the answer arrives, and the list is pushed to the disk every 10 seconds. The first four columns are the report's key as it was sent, `mmsi`, `time`, `lat` and `lon`. Then come its number in the recording, the number of attempts, and when it was accepted, in epoch milliseconds. After a test, every key in this list must be in the database exactly once. A copy is in the list twice, but in the database once.
+- `accepted.tsv` holds every report that ingest answered with a 2xx. A report is written as soon as the answer arrives, and the list is pushed to the disk every 10 seconds. The first four columns are the report's key as it was sent, `mmsi`, `time`, `lat` and `lon`. Then come its number in the recording, the number of attempts, and when it was accepted, in epoch milliseconds. After a test, every key in this list must be in the database exactly once. A copy is in the list twice, but in the database once. `loadgen check` tests that, see [How to check a run](#how-to-check-a-run).
 - `rejected.tsv` holds the reports that ingest answered with 400, 413 or 422, which means the report itself is wrong. They are not sent again.
+
+## How to check a run
+
+After a run, `loadgen check` compares the run's `accepted.tsv` with tracker's database (infra #28):
+
+- Every accepted report must be a row in `positions`, found by its key: the ship, the time and the position. One that is not there is lost.
+- For every ship of the run, the counter in `ship_counts` must be the number of the ship's rows. tracker counts a report in the transaction that saves it. So a counter above the rows means that a report was counted twice, and a counter below them that one was saved without its count.
+
+```
+loadgen check runs/<run>
+```
+
+```
+Run runs/<run>: <n> accepted reports, <n> different ones from <n> ships, against the database staging at localhost:15432
+OK: all <n> are in the database, and every ship's counter is the number of its saved reports.
+```
+
+It ends with status 0 when both hold, and with 1 otherwise. The lost reports are then listed in `missing.tsv` in the run's folder. Right after a run tracker may still be saving the last reports from the queue. So the check looks again every 5 seconds, for a minute at most (`--wait`), before it calls a report lost.
+
+A report that ingest accepted twice, a copy in the recording or a retry whose first answer got lost, is in the list twice and is one report for the check. The check does not look for rows that are in the database and not in the list. A report whose answer never reached the load generator, as when the run was stopped right then, is saved and not listed, and that is no fault.
+
+**The database's address** comes from the environment variable `DATABASE_URL`. `--database-url` works too, but puts the password on the command line. The check only reads, so the address of watch, which may only read, is enough, and the check sets its own connection to read-only as well. The database answers only inside the cluster. So forward a port first, on a machine with access to the cluster (infra `docs/access.md`):
+
+```
+kubectl -n data port-forward svc/pg-r 15432:5432 &
+export DATABASE_URL=$(kubectl -n staging get secret postgres-watch -o jsonpath='{.data.DATABASE_URL}' | base64 -d | sed 's/@pg-r\.data\.svc:5432/@localhost:15432/')
+loadgen check runs/<run>
+```
+
+That is staging. For production, write `production` in place of `staging`. kubectl closes the forwarded port when the check's connection ends, so start it again for the next check.
+
+Tried on 5 December against the staging database, where tracker's tables were still empty: a made-up run of three reports came back as three lost reports, with status 1. A run with real reports comes once ingest is on staging.
 
 ## Retries
 
@@ -135,7 +167,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The tests fake ingest and watch with httpx, so they need no running services.
+The tests fake ingest and watch with httpx, so they need no running services. Only the tests of the two queries of `loadgen check` need a PostgreSQL. Without one they are skipped. They look for the PostgreSQL of tracker's `docker-compose.yml` on `localhost:5433`, or for the one in `TEST_DATABASE_URL`, and work in a schema of their own that they drop again. The pipeline runs them on every push, with a PostgreSQL of its own.
 
 ## Not yet
 
