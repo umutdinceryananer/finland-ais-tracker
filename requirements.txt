@@ -1,2 +1,12 @@
-aio-pika>=9.4,<10
-asyncpg>=0.30,<0.32
+# What tracker runs on. Every version is fixed, also of what these two bring with them, so that
+# the image of a commit is the same whenever it is built.
+aio-pika==9.6.2
+asyncpg==0.32.0
+
+# What the two above bring with them.
+aiormq==6.9.4
+idna==3.21
+multidict==7.2.1
+pamqp==3.3.0
+propcache==0.5.4
+yarl==1.25.1
