@@ -21,51 +21,52 @@ has_sha256() {
   [ -f "$1" ] && echo "$2  $1" | sha256sum --check --status
 }
 
-# put URL SHA256 DEST: puts the file from URL at DEST, unless DEST already is that file.
-put() {
-  if has_sha256 "$3" "$2"; then
-    echo "$3 is already the right version"
-    return
-  fi
-  curl --fail --silent --show-error --location --proto '=https' --output "$tmp/download" "$1"
-  if ! has_sha256 "$tmp/download" "$2"; then
-    echo "The download from $1 does not have the expected SHA-256. Nothing was installed." >&2
-    exit 1
-  fi
-  # A running runner keeps the old file open; stop it while the file is replaced.
-  if [ "$3" = /usr/local/bin/gitlab-runner ]; then
-    systemctl stop gitlab-runner 2>/dev/null || true
-  fi
-  install -m 755 "$tmp/download" "$3"
-  echo "Installed $3"
-}
-
-download_verified() {
+# fetch URL SHA256 DEST: downloads and checks DEST unless it is already the right version.
+fetch() {
   url=$1
   expected_sha256=$2
   destination=$3
 
-  curl --fail --silent --show-error --location \
-    --proto '=https' --output "$destination" "$url"
+  if has_sha256 "$destination" "$expected_sha256"; then
+    echo "$destination is already the right version"
+    return
+  fi
 
-  if ! has_sha256 "$destination" "$expected_sha256"; then
+  download="$tmp/${destination##*/}"
+  curl --fail --silent --show-error --location \
+    --proto '=https' --output "$download" "$url"
+
+  if ! has_sha256 "$download" "$expected_sha256"; then
     echo "The download from $url does not have the expected SHA-256. Nothing was installed." >&2
     return 1
   fi
 }
 
-download_verified \
+# put DEST: installs what fetch downloaded for DEST, if anything.
+put() {
+  destination=$1
+  download="$tmp/${destination##*/}"
+  [ -f "$download" ] || return 0
+
+  # A running runner keeps the old file open; stop it only while replacing its binary.
+  if [ "$destination" = /usr/local/bin/gitlab-runner ]; then
+    systemctl stop gitlab-runner 2>/dev/null || true
+  fi
+  install -m 755 "$download" "$destination"
+  echo "Installed $destination"
+}
+
+# Both downloads are checked before either file is replaced.
+fetch \
   "https://gitlab-runner-downloads.s3.amazonaws.com/$RUNNER_VERSION/binaries/gitlab-runner-linux-amd64" \
-  "$RUNNER_SHA256" "$tmp/gitlab-runner"
+  "$RUNNER_SHA256" /usr/local/bin/gitlab-runner
 
-download_verified \
+fetch \
   "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl" \
-  "$KUBECTL_SHA256" "$tmp/kubectl"
+  "$KUBECTL_SHA256" /usr/local/bin/kubectl
 
-# Both checks have passed — you can now proceed with the installation.
-systemctl stop gitlab-runner 2>/dev/null || true
-install -m 755 "$tmp/gitlab-runner" /usr/local/bin/gitlab-runner
-install -m 755 "$tmp/kubectl" /usr/local/bin/kubectl
+put /usr/local/bin/gitlab-runner
+put /usr/local/bin/kubectl
 
 # The jobs run as this user, never as root.
 if ! id gitlab-runner >/dev/null 2>&1; then

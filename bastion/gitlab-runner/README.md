@@ -37,7 +37,7 @@ Neither is in git or in a CI variable, and none of the commands below prints the
 
 From the `infra` directory, on a network that may SSH to the bastion. A rebuilt bastion needs all five steps again.
 
-1. Install GitLab Runner and kubectl. The script checks every download against the SHA-256 in it and can run again:
+1. Install GitLab Runner and kubectl. The script checks every download against the SHA-256 in it, skips binaries already at the requested version, and can run again without stopping an up-to-date runner:
    ```
    ssh ubuntu@193.40.156.144 'sudo sh -s' < bastion/gitlab-runner/install.sh
    ```
