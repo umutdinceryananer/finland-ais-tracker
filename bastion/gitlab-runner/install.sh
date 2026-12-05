@@ -40,10 +40,32 @@ put() {
   echo "Installed $3"
 }
 
-put "https://gitlab-runner-downloads.s3.amazonaws.com/$RUNNER_VERSION/binaries/gitlab-runner-linux-amd64" \
-  "$RUNNER_SHA256" /usr/local/bin/gitlab-runner
-put "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl" \
-  "$KUBECTL_SHA256" /usr/local/bin/kubectl
+download_verified() {
+  url=$1
+  expected_sha256=$2
+  destination=$3
+
+  curl --fail --silent --show-error --location \
+    --proto '=https' --output "$destination" "$url"
+
+  if ! has_sha256 "$destination" "$expected_sha256"; then
+    echo "The download from $url does not have the expected SHA-256. Nothing was installed." >&2
+    return 1
+  fi
+}
+
+download_verified \
+  "https://gitlab-runner-downloads.s3.amazonaws.com/$RUNNER_VERSION/binaries/gitlab-runner-linux-amd64" \
+  "$RUNNER_SHA256" "$tmp/gitlab-runner"
+
+download_verified \
+  "https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl" \
+  "$KUBECTL_SHA256" "$tmp/kubectl"
+
+# Both checks have passed — you can now proceed with the installation.
+systemctl stop gitlab-runner 2>/dev/null || true
+install -m 755 "$tmp/gitlab-runner" /usr/local/bin/gitlab-runner
+install -m 755 "$tmp/kubectl" /usr/local/bin/kubectl
 
 # The jobs run as this user, never as root.
 if ! id gitlab-runner >/dev/null 2>&1; then
