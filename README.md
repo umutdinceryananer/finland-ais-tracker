@@ -51,8 +51,75 @@ The full list, with the reasons and the sources, is in [docs/decisions.md](https
 
 Milestones and issues for all five repos live in the [infra repo](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/milestones). Pick an issue, and add a line to the work log for every piece of work.
 
-## How to run it
+## Run it locally
 
-Not written yet, see [infra issue #9](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/issues/9).
+You need Python 3.11 or newer and Docker.
 
-Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
+```
+docker compose up -d                      # RabbitMQ on localhost:5672, UI on http://localhost:15672 (guest / guest)
+
+python -m venv .venv
+source .venv/bin/activate                 # Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+
+uvicorn app.main:app --port 8000
+```
+
+Send a report:
+
+```
+curl -i -X POST localhost:8000/v1/reports \
+  -H 'Content-Type: application/json' \
+  -d '{"mmsi": 230123456, "source": "recording", "time": 1730800000, "lat": 59.95, "lon": 24.9, "sog": 11.2, "cog": 90.5, "heading": 511}'
+```
+
+Expected: `HTTP/1.1 202 Accepted` and `{"status":"accepted","id":"230123456:1730800000"}`. The message is now in the queue `ais.reports`, visible in the management UI under Queues.
+
+To see the 503 path, stop RabbitMQ with `docker compose stop` and send the report again. Start it again and the next request works without restarting the service.
+
+## Report format
+
+The fields follow a Digitraffic `vessels-v2/<mmsi>/location` message, so the load generator can replay a recording as it is, adding the `mmsi` from the topic.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `mmsi` | yes | 9-digit ship ID |
+| `source` | yes | where the report comes from: `recording` or `live` |
+| `time` | yes | when the position was measured, epoch seconds |
+| `lat`, `lon` | yes | position in degrees |
+| `sog` | no | speed over ground, knots |
+| `cog` | no | course over ground, degrees (360 = not available) |
+| `heading` | no | true heading, degrees (511 = not available) |
+| `navStat`, `rot`, `posAcc`, `raim` | no | passed on as they are |
+
+Other fields are ignored.
+
+## What goes on the queue
+
+- exchange `ais.reports` (direct, durable), routing key `report`
+- queue `ais.reports`, a quorum queue
+- persistent messages, JSON body, `message_id` = `<MMSI>:<time>`
+
+`tracker` reads this queue.
+
+## Settings
+
+| Variable | Default |
+|---|---|
+| `RABBITMQ_URL` | `amqp://guest:guest@localhost:5672/` |
+| `CONFIRM_TIMEOUT_SECONDS` | `5` |
+
+## Other endpoints
+
+- `GET /healthz` answers `200` when the process is up. It does not check RabbitMQ.
+- `GET /docs` is the interactive API page.
+
+## Tests
+
+```
+pytest
+```
+
+The tests replace RabbitMQ with a fake, so they need no Docker.
+
+Data source for the feed: Fintraffic / digitraffic.fi, license CC 4.0 BY
