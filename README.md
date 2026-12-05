@@ -65,7 +65,7 @@ pip install -r requirements-dev.txt
 python -m tracker
 ```
 
-On startup it applies `migrations/001_positions.sql` if those tables are not there yet. Leave it running.
+On startup it applies the SQL files in `migrations/` that the database does not have yet, so the first start makes the tables. Leave it running. `python -m tracker.migrate` applies them and stops. The cluster runs that before each deploy, see [In the cluster](#in-the-cluster).
 
 A message is acknowledged only after the position and the per-ship counter are committed. If PostgreSQL fails, the message is not acknowledged and RabbitMQ delivers it again. The same report a second time does not add a row and does not increase the counter. The key is MMSI, time, latitude and longitude, so two positions for one ship at the same second are both kept. watch reads these column names.
 
@@ -100,6 +100,9 @@ Both answers are 1.
 | `DB_POOL_SIZE` | `5` |
 | `RETRY_SECONDS` | `1` |
 | `LOG_LEVEL` | `INFO` |
+| `MIGRATE_ON_START` | `1` |
+
+With `MIGRATE_ON_START=0` tracker does not apply the migrations when it starts. The image sets that, because in the cluster a Job applies them.
 
 The queue is the one ingest declares: exchange `ais.reports` (direct, durable), routing key `report`, quorum queue `ais.reports`, persistent JSON. `message_id` may be `<mmsi>:<time>`. That id leaves the position out, so tracker does not use it as the key.
 
@@ -111,6 +114,37 @@ A query or a new connection gives up after 10 seconds. The message then goes bac
 pytest
 ```
 
-The tests that talk to RabbitMQ and PostgreSQL are skipped when those containers are not up. The others check that a bad message is dropped and that a database failure is not acknowledged.
+Without the containers of `docker compose up -d --wait`, the tests that need them are skipped. The others check that a bad message is dropped and that a database failure is not acknowledged.
+
+| Tests | Need | Check |
+|---|---|---|
+| `tests/test_database.py` | PostgreSQL | A report that comes twice is saved once. The row has the columns that watch reads. The migrations apply once, also when two start at the same time |
+| `tests/test_save_once.py` | RabbitMQ and PostgreSQL | The same reports through a real queue |
+
+The pipeline runs `pytest` on every push, with a PostgreSQL of its own and no RabbitMQ. So the tests through a real queue run only on a laptop. In the pipeline a database that does not answer fails the tests; it does not skip them.
+
+## In the cluster
+
+tracker is built and deployed by the shared pipeline of [infra `ci/`](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/tree/main/ci): a merge to main deploys to staging, and a tag that starts with `v` deploys that commit to production ([deploy.md](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/docs/deploy.md)). `deploy/` holds what is deployed. Staging runs one pod. Production runs two pods on two different machines, so that reports keep being saved while one machine is hard-rebooted. Both pods read the same queue, and a report that reaches both is saved once.
+
+tracker reads `RABBITMQ_URL` and `DATABASE_URL` from the Secrets `rabbitmq` and `postgres-tracker` of its namespace. It writes through the address of the primary, as the role that owns the database. One pod opens at most 5 connections. The database allows 50 in all, for tracker and watch together.
+
+tracker answers no requests, so it has no Service, and Kubernetes has nothing to ask it. A new pod counts as ready after it has run for 15 seconds. One that stops right after its start, as with a wrong password, never gets that far, and the deploy puts the version before back.
+
+### Migrations
+
+Each deploy first runs `python -m tracker.migrate` as the Job `tracker-migrate` (`deploy/migrate/`), with the image of the commit. It applies the files in `migrations/` that the database does not have yet, in the order of their names, each in one transaction. Only after it has succeeded are the pods replaced. If it fails, the deploy stops there and the old pods keep running. The pods themselves do not migrate: the image sets `MIGRATE_ON_START=0`.
+
+```
+kubectl -n staging logs job/tracker-migrate
+```
+
+That shows what the last deploy applied.
+
+To change the schema, add a file that sorts after the others, like `002_events.sql`.
+
+- Never change a file that was applied. tracker goes by the name and would not run it again.
+- A file is cut into statements at every `;`. So it cannot hold a `;` inside a string or a function body.
+- The old pods run on the new schema until the rollout is over, and for good after a rollback, because a rollback does not undo a migration. So expand first and contract in a later deploy (infra `docs/decisions.md`, Schema changes): add a table or a column in one deploy, and remove or rename only when no running version uses the old one.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
