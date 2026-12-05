@@ -12,6 +12,9 @@ import asyncpg
 
 MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 
+# The number of the PostgreSQL advisory lock that a migration holds while it runs.
+MIGRATION_LOCK = 8801
+
 INSERT_POSITION = """
 INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
@@ -77,7 +80,19 @@ def _statements(sql: str) -> list[str]:
 
 
 async def migrate(conn: asyncpg.Connection, directory: Path = MIGRATIONS) -> list[str]:
-    """Applies each new SQL file. Returns the names that were applied now."""
+    """Applies each new SQL file. Returns the names that were applied now.
+
+    Only one migration runs at a time. A second one waits for the lock and then finds nothing
+    left to apply, where it would otherwise try to make the same tables.
+    """
+    await conn.execute("SELECT pg_advisory_lock($1)", MIGRATION_LOCK)
+    try:
+        return await _apply_new(conn, directory)
+    finally:
+        await conn.execute("SELECT pg_advisory_unlock($1)", MIGRATION_LOCK)
+
+
+async def _apply_new(conn: asyncpg.Connection, directory: Path) -> list[str]:
     await conn.execute(
         """
         CREATE TABLE IF NOT EXISTS schema_migrations (
