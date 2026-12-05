@@ -39,7 +39,18 @@ for env in production staging; do
     if [ "$service" = tracker ]; then password=$tracker; host=pg-rw; else password=$watch; host=pg-r; fi
     username=$(printf '%s' "$role" | b64)
     encoded=$(printf '%s' "$password" | b64)
-    url=$(printf 'postgresql://%s:%s@%s.data.svc:5432/%s?sslmode=require' "$role" "$password" "$host" "$env" | b64)
+    url=$(printf '%s' "$password" | python3 -c '
+import base64
+import sys
+from urllib.parse import quote
+
+password = quote(sys.stdin.read(), safe="")
+role, host, env = sys.argv[1:]
+user = quote(role, safe="")
+database = quote(env, safe="")
+url = f"postgresql://{user}:{password}@{host}.data.svc:5432/{database}?sslmode=require"
+print(base64.b64encode(url.encode()).decode())
+' "$role" "$host" "$env")
     kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -f - <<EOF
 apiVersion: v1
 kind: Secret
