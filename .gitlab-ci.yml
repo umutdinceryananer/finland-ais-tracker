@@ -1,0 +1,21 @@
+# watch's pipeline: its own tests, then the shared build and deploy (infra #23, ci/README.md).
+# A merge to main deploys to staging, a tag v* deploys that commit to production.
+include:
+  - project: umutya/iti8801-rebased-infra
+    ref: main
+    file: ci/service.yml
+
+test:
+  stage: test
+  image: python:3.13-slim
+  # A PostgreSQL only for this job, for the tests of the queries (tests/test_store.py). It is
+  # the version that the cluster runs.
+  services:
+    - name: postgres:18
+      alias: postgres
+  variables:
+    POSTGRES_PASSWORD: watch
+    TEST_DATABASE_URL: postgresql://postgres:watch@postgres:5432/postgres
+  script:
+    - pip install --quiet -r requirements-dev.txt
+    - pytest

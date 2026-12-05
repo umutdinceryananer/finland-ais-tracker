@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: watch
+  labels:
+    app.kubernetes.io/name: watch
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: watch
+  # A new pod starts first, and an old one stops only when the new one is ready. So a version
+  # whose pods never become ready never replaces the old one.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: watch
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: watch
+          image: app
+          ports:
+            - name: http
+              containerPort: 8080
+            # The monitoring's agent reads /metrics on every port with this name (infra #31).
+            # It has no Service and no Ingress, so nothing outside the cluster reaches it.
+            - name: metrics
+              containerPort: 9090
+          # DATABASE_URL: the namespace's database through pg-r, as a role that may only read
+          # (infra #22).
+          envFrom:
+            - secretRef:
+                name: postgres-watch
+          # Ready once watch has read the positions for the first time, and then for good. A
+          # watch that loses the database later keeps answering with the positions it has, so
+          # it stays in the Service.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+          # Restarted only when it does not answer at all for 30 s.
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # A pod that is told to stop still gets requests for a moment, until Traefik has taken
+          # it off its list. So it goes on answering for 5 s, and only then does watch get the
+          # signal, finish the requests that are underway and stop.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
+          # Memory is tight in the cluster (infra docs/decisions.md, Memory estimate). With 200
+          # made-up ships watch took 69 MiB on a laptop. To be measured in staging under load.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
