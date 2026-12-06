@@ -122,4 +122,20 @@ pytest
 
 The tests replace RabbitMQ with a fake, so they need no Docker.
 
+## In the cluster
+
+ingest is built and deployed by the shared pipeline of [infra `ci/`](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/tree/main/ci): a merge to main deploys to staging, and a tag that starts with `v` deploys that commit to production ([deploy.md](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/docs/deploy.md)). `deploy/` holds what is deployed. Staging runs one pod. Production runs two pods on two different machines, so that reports are still taken while one machine is hard-rebooted.
+
+Traefik sends two paths on the app address to ingest: `POST /v1/reports` and `GET /healthz`. The address is `https://ships.yananer.dev:8443` in production and `https://staging.ships.yananer.dev:8443` in staging, and both open only from TalTech's network. `/docs` is not served there.
+
+```
+curl -i -X POST https://staging.ships.yananer.dev:8443/v1/reports \
+  -H 'Content-Type: application/json' \
+  -d '{"mmsi": 230123456, "source": "recording", "time": 1730800000, "lat": 59.95, "lon": 24.9}'
+```
+
+ingest reads `RABBITMQ_URL` from the Secret `rabbitmq` of its namespace. That is the namespace's own RabbitMQ vhost with its user. A pod is ready as soon as it answers `/healthz`, also while RabbitMQ is away. It then answers 503, and the sender tries again.
+
+In the image uvicorn writes no line for each request, because at 50 reports a second that would fill the logs. A report that could not be published is still logged.
+
 Data source for the feed: Fintraffic / digitraffic.fi, license CC 4.0 BY

@@ -1,0 +1,29 @@
+# Traefik sends these two paths on the app's name to ingest, over HTTPS on 8443 with the app's
+# certificate (infra #17). staging and production put in the name. Everything else on the name
+# is watch's (the map page and the read API) or is not served.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ingest
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  rules:
+    - host: NAME
+      http:
+        paths:
+          - path: /v1/reports
+            pathType: Exact
+            backend:
+              service:
+                name: ingest
+                port:
+                  name: http
+          # The load generator asks this before a run.
+          - path: /healthz
+            pathType: Exact
+            backend:
+              service:
+                name: ingest
+                port:
+                  name: http
