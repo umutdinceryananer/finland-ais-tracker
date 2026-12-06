@@ -33,9 +33,8 @@
 <text x="130" y="289" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">TalTech runner</tspan></text>
 <rect x="24" y="355" width="212" height="150" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
 <text x="38" y="407" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Still open</tspan></text>
-<text x="38" y="424" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- services in the cluster</tspan></text>
-<text x="38" y="441" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- their metrics and SLO</tspan></text>
-<text x="38" y="458" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- live bridge</tspan></text>
+<text x="38" y="424" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- services' metrics and SLO</tspan></text>
+<text x="38" y="441" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- live bridge</tspan></text>
 <rect x="24" y="578" width="212" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
 <text x="130" y="604" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Admins</tspan></text>
 <text x="130" y="621" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">the four of us</tspan></text>
