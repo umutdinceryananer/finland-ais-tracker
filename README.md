@@ -53,6 +53,61 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 
 ## How to run it
 
-Not written yet, see [infra issue #12](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/issues/12).
+You need Python 3.11 or newer and the recording, the folder with the `ais-*.tsv.gz` parts. It is 57 MB and stays out of git, ask Umut for it.
+
+```
+python -m venv .venv
+.venv\Scripts\activate          # Linux and macOS: source .venv/bin/activate
+pip install -r requirements.txt
+
+python -m loadgen <recording folder> --url http://localhost:8000 --rate 50
+```
+
+It first asks ingest's `/healthz`, and stops if that does not answer 200. Then it sends one position report every 1/rate seconds to `POST /v1/reports`, and prints a line every 10 seconds:
+
+```
+   1:30  sent 4500  accepted 4500 (50.0/s)  retries 0  rejected 0  waiting 1  behind 0.0 s  paused 0 s
+```
+
+Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--minutes` and `--limit` to stop early, `--original-time`, and `--out` for where the lists go. `python -m loadgen --help` lists them all.
+
+## What it sends
+
+- Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped. So is a line that cannot be read, and the rest of a part that breaks off, and the run counts them. This recording has neither.
+- Each message as it was recorded, plus the `mmsi` from the topic and `"source": "recording"`. That is the format ingest takes, see its README. ingest answers a report without a source with 422, and such a report would only land in `rejected.tsv`.
+- The recording is moved in time, so that its first report is now. All reports move by the same amount, so the map looks live and the 7 day retention keeps them. The recording averages 39 reports per second, so at 50 per second the replay runs about 1.3 times faster, and the report times run ahead of the clock by about 18 minutes per hour, 9 minutes in the 30 minute run of infra #28. That is accepted: ingest, tracker and watch take a time in the future. `--original-time` sends the times of 5 November instead.
+- 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway.
+  - 4,471 of them also have the same position. They are copies, as if two stations heard one ship, and tracker saves each of them once.
+  - 6,348 of them, from 157 ships, have another position. Most are less than 10 m from the earlier one. 295 are from one MMSI, 230991670, that is sent from two places 110 to 118 km apart. These are reports of their own, and tracker saves every one of them. That is why tracker's key is the ship, the time and the position (infra #10). With the ship and the time alone, these reports would be accepted and then lost.
+
+## What it writes
+
+Each run gets a folder `runs/<UTC start time>/` with two lists:
+
+- `accepted.tsv` holds every report that ingest answered with a 2xx. A report is written as soon as the answer arrives, and the list is pushed to the disk every 10 seconds. The first four columns are the report's key as it was sent, `mmsi`, `time`, `lat` and `lon`. Then come its number in the recording, the number of attempts, and when it was accepted, in epoch milliseconds. After a test, every key in this list must be in the database exactly once. A copy is in the list twice, but in the database once.
+- `rejected.tsv` holds the reports that ingest answered with 400, 413 or 422, which means the report itself is wrong. They are not sent again.
+
+## Retries
+
+A report gets no 2xx when ingest answers with a 5xx, 408, 425 or 429, when the answer times out, or when there is no connection. Then it is sent again with the same body, so with the same key. The first retry comes after 0.5 s, then after 1, 2 and 4 s, and then every 10 s, until ingest accepts the report.
+
+Any other answer, like a redirect, 401 or 404, is about the address or the login, not about the report. While ingest has accepted nothing yet, the run stops at once with status 2 and says which answer it got. After the first accepted report the address is right, so a report is sent again after such an answer too: a Traefik that just started, for example after its machine was hard-rebooted, answers 404 until it knows the Ingresses. A list that cannot be written, for example on a full disk, stops the run at once as well.
+
+While ingest is down, at most 200 reports wait for an answer (`--max-in-flight`), and the replay pauses. `behind` shows how late the next report is. When ingest is back, the waiting reports go through at once, and then the replay goes on at the stated rate instead of catching up in a burst. No report is skipped, the replay just takes longer. `paused` shows how long it waited in total.
+
+Tested on 29 November against ingest from !4 with RabbitMQ in Docker. At 50 per second for 2 minutes, 6,001 reports were accepted and the queue grew by exactly 6,001. RabbitMQ was then stopped during a 3 minute run, for 25 seconds plus 15 seconds to start again. The 200 waiting reports were retried 1,400 times in all, ingest reconnected by itself, and 7,326 reports were accepted while the queue grew by exactly 7,326.
+
+## Tests
+
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests fake ingest with httpx, so they need no running services.
+
+## Not yet
+
+The 20 reads per second of the stated load, and the bridge that forwards the live Digitraffic feed.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
