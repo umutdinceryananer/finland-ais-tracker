@@ -59,13 +59,16 @@ Where this file and an older note disagree, this file is the current one.
 
 ## Memory estimate
 
-These numbers are estimates. Replace them with measurements from the real cluster.
+Before the app ran, the estimate was 10.7 GB for the cluster with all machines up, 89 % of its 12 GB, and 2.2 GB for the bastion. The run of #28 on 6 December measured much less. It sent 50 reports and 20 reads a second for 30 minutes from the bastion through the app address to production, with staging running next to it. The most that each machine used:
 
-| Case | Needed | Available | Use |
+| Machine | Used | Available | Use |
 |---|---:|---:|---:|
-| Cluster, all machines up | 10.7 GB | 12.0 GB | 89 % |
-| Cluster, one machine rebooting | 7.5 GB | 8.0 GB | 94 % |
-| Bastion | 2.2 GB | 4.0 GB | 55 % |
+| k3s-1 | 1.96 GiB | 3.82 GiB | 51 % |
+| k3s-2 | 2.07 GiB | 3.82 GiB | 54 % |
+| k3s-3 | 1.99 GiB | 3.82 GiB | 52 % |
+| Bastion, with the load generator | 1.02 GiB | 3.82 GiB | 27 % |
+
+The most that one pod used: ingest 40 MiB, tracker 29 MiB, watch 42 MiB, PostgreSQL 150 MiB, RabbitMQ 206 MiB, Grafana Alloy 116 MiB and Traefik 37 MiB. The load generator used 35 MiB. So nothing has to get smaller. While one machine reboots, the other two keep only their own pods, because Kubernetes moves the pods of a missing machine after 5 minutes. The disturbance tests measure that case.
 
 First measurement on 29 November, with k3s only and no workload (#7). Each machine shows 3916 MiB to the system, not 4096. A k3s server uses 0.8 to 1.0 GiB in all, of which the k3s process is 0.55 to 0.7 GiB, less than the 1.6 GB in the k3s measurements. The bastion uses 0.45 GiB.
 
@@ -77,7 +80,7 @@ Fourth measurement on 3 December, with PostgreSQL (#22), right after the failove
 
 Fifth measurement on 4 December, with the monitoring's agents (#31), still without the app. A machine uses 1.8 to 2.3 GiB, the most on k3s-2, which holds the PostgreSQL primary. Grafana Alloy uses 87 to 121 MiB per machine, node_exporter 9 MiB and kube-state-metrics 22 MiB. The bastion uses 0.9 GiB with Prometheus, Loki, Grafana and Alertmanager, and has 3 GiB free.
 
-The plan uses all 16 GB of RAM and all 8 vCPU of the tenant. With 4 GB machines the cluster fits only if RabbitMQ runs with a lower WAL limit than its default 512 MiB, which alone would need about 1.6 GB per machine. That limit is set (#21). Set a memory limit on every pod from the start, and measure again as soon as PostgreSQL and the app run. If it is still tight, run one PostgreSQL copy, keep staging small, and give RabbitMQ less than 640 MiB.
+The plan uses all 16 GB of RAM and all 8 vCPU of the tenant. With 4 GB machines the cluster fits only if RabbitMQ runs with a lower WAL limit than its default 512 MiB, which alone would need about 1.6 GB per machine. That limit is set (#21). Every pod has a memory limit, except a few small ones of k3s itself and Alloy's config reloader. If it ever gets tight, run one PostgreSQL copy, keep staging small, and give RabbitMQ less than 640 MiB.
 
 ## Open items
 
