@@ -132,7 +132,9 @@ def traefik_answers(address: str, host: str, port: int, context: ssl.SSLContext)
             raw.settimeout(CHECK_TIMEOUT)
             with context.wrap_socket(raw, server_hostname=host) as tls:
                 tls.sendall(b"GET / HTTP/1.1\r\nConnection: close\r\n\r\n")
-                return tls.recv(16).startswith(b"HTTP/1.")
+                with tls.makefile("rb") as response:
+                    status_line = response.readline(128)
+                return status_line.startswith(b"HTTP/1.") and status_line.endswith(b"\n")
     except (OSError, ssl.SSLError):
         return False
 
