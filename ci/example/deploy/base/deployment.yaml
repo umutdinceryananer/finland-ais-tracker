@@ -20,6 +20,8 @@ spec:
       labels:
         app.kubernetes.io/name: example
     spec:
+      # Only for a service that does not use the Kubernetes API, as ours do not.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
       containers:

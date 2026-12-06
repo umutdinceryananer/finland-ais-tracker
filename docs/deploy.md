@@ -2,7 +2,7 @@
 
 How a service gets to staging and production, and how a deploy is rolled back. This is one of the five process documents (p. 8). Every deploy has to be done by at least two different members before the demo, and GitLab's environments show who started each one (p. 6).
 
-ingest, tracker and watch deploy with the shared template in `ci/service.yml` (#23). `ci/README.md` says how a service is set up for it.
+ingest, tracker and watch deploy with the shared template in `ci/service.yml` (#23). `ci/README.md` says how a service is set up for it. The services take the template from infra's main, so a change to it changes the pipeline of all of them at once, the deploys to production included. Like every change in infra it goes through a merge request.
 
 ## To staging
 
