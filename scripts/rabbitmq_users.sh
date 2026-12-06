@@ -35,7 +35,16 @@ for env in production staging; do
   fi
   rmq rabbitmqctl set_permissions --vhost "$env" "$env" '.*' '.*' '.*'
 
-  encoded=$(printf 'amqp://%s:%s@rabbitmq.data.svc:5672/%s' "$env" "$password" "$env" | base64 | tr -d '\n')
+  encoded=$(printf '%s' "$password" | python3 -c '
+import base64
+import sys
+from urllib.parse import quote
+
+user = sys.argv[1]
+password = quote(sys.stdin.read(), safe="")
+url = f"amqp://{user}:{password}@rabbitmq.data.svc:5672/{user}"
+print(base64.b64encode(url.encode()).decode())
+' "$env")
   kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -f - <<EOF
 apiVersion: v1
 kind: Secret
