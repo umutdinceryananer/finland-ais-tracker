@@ -126,7 +126,7 @@ The tests replace RabbitMQ with a fake, so they need no Docker.
 
 ingest is built and deployed by the shared pipeline of [infra `ci/`](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/tree/main/ci): a merge to main deploys to staging, and a tag that starts with `v` deploys that commit to production ([deploy.md](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/docs/deploy.md)). `deploy/` holds what is deployed. Staging runs one pod. Production runs two pods on two different machines, so that reports are still taken while one machine is hard-rebooted.
 
-Traefik sends two paths on the app address to ingest: `POST /v1/reports` and `GET /healthz`. The address is `https://ships.yananer.dev:8443` in production and `https://staging.ships.yananer.dev:8443` in staging, and both open only from TalTech's network. `/docs` is not served there.
+Traefik sends two paths on the app address to ingest: `POST /v1/reports` and `GET /healthz`. The address is `https://ships.yananer.dev:8443` in production and `https://staging.ships.yananer.dev:8443` in staging, and both open only from TalTech's network, which the security group in [infra `terraform/access.tf`](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/terraform/access.tf) sees to. `/docs` is not served there.
 
 ```
 curl -i -X POST https://staging.ships.yananer.dev:8443/v1/reports \
