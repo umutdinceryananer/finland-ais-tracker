@@ -77,4 +77,5 @@ Here is the updated list reflecting those specific references:
 | 2026-12-05 | Nastya | Reviewed watcher | infra !19 |
 | 2026-12-04 | Nastya | Configured and verified SSH access to the bastion host (193.40.156.144, user ubuntu) | — |
 | 2026-12-04 | Nastya | Prepared ingest code from infra !4 to move into its own repo, with Dockerfile and deploy/ setup | #24 |
-| 2026-12-01 | Nastya | Moved ingest into its own dedicated repository | ingest #9 || 2026-12-06 | Nikolai | Wrote the Leaflet map page of watch with the Claude agent: every ship of /v1/positions on a canvas map, moving in place every 2 s, a click draws its last hour, and a red line when the positions stop being new. Checked with WATCH_DEMO=1 in a browser; staging waits for the merge. Started docs/FRONTEND.md for the frontend | #32, iti8801-rebased-watch!4 |
+| 2026-12-01 | Nastya | Moved ingest into its own dedicated repository | ingest #9 |
+| 2026-12-06 | Nikolai | Wrote the Leaflet map page of watch with the Claude agent: every ship of /v1/positions on a canvas map, moving in place every 2 s, a click draws its last hour, and a red line when the positions stop being new. Checked with WATCH_DEMO=1 in a browser; staging waits for the merge. Started docs/FRONTEND.md for the frontend | #32, iti8801-rebased-watch!4 |
