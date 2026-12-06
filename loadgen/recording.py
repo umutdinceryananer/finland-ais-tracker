@@ -9,8 +9,9 @@ import glob
 import gzip
 import json
 import os
+import zlib
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Iterator
 
 
 @dataclass(frozen=True)
@@ -35,24 +36,39 @@ def parts(folder: str) -> list[str]:
     return files
 
 
-def read(folder: str, shift_seconds: int = 0) -> Iterator[Report]:
-    """Yields the position reports in recorded order, with `shift_seconds` added to every time."""
+def read(folder: str, shift_seconds: int = 0, on_skip: Callable[[str], None] | None = None) -> Iterator[Report]:
+    """Yields the position reports in recorded order, with `shift_seconds` added to every time.
+
+    A line that cannot be read is skipped, and so is the rest of a part that breaks off, so that a
+    long run does not end on one of them. `on_skip` is told which, so that the run can count them.
+    """
     number = 0
     for path in parts(folder):
+        part = os.path.basename(path)
         with gzip.open(path, "rt", encoding="utf-8") as lines:
-            for line in lines:
-                _received_ms, topic, raw = line.rstrip("\n").split("\t", 2)
-                segments = topic.split("/")
-                if len(segments) != 3 or segments[2] != "location":
-                    continue
-                body = json.loads(raw)
-                body["mmsi"] = int(segments[1])
-                # ingest requires the source, so that the map can tell the replay from the live
-                # feed (infra docs/decisions.md, Data sources). The live bridge sends "live".
-                body["source"] = "recording"
-                body["time"] += shift_seconds
-                yield Report(number, body)
-                number += 1
+            try:
+                for line_number, line in enumerate(lines, 1):
+                    try:
+                        _received_ms, topic, raw = line.rstrip("\n").split("\t", 2)
+                        segments = topic.split("/")
+                        if len(segments) != 3 or segments[2] != "location":
+                            continue
+                        body = json.loads(raw)
+                        body["mmsi"] = int(segments[1])
+                        # ingest requires the source, so that the map can tell the replay from the
+                        # live feed (infra docs/decisions.md, Data sources). The live bridge sends
+                        # "live".
+                        body["source"] = "recording"
+                        body["time"] += shift_seconds
+                    except (ValueError, KeyError, TypeError):
+                        if on_skip is not None:
+                            on_skip(f"line {line_number} of {part}")
+                        continue
+                    yield Report(number, body)
+                    number += 1
+            except (EOFError, gzip.BadGzipFile, zlib.error, UnicodeDecodeError):
+                if on_skip is not None:
+                    on_skip(f"the rest of {part}")
 
 
 def first_time(folder: str) -> int:
