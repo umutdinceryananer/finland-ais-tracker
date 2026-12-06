@@ -91,7 +91,7 @@ Set up on 3 December: the setup ran on the bastion, the install script ran as th
 
 ## What it sends
 
-- Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped. So is a line that cannot be read, and the rest of a part that breaks off, and the run counts them. This recording has neither.
+- Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped. So is a line that cannot be read, and the rest of a part that breaks off. The last line of a run counts them as `unreadable`. This recording has none.
 - Each message as it was recorded, plus the `mmsi` from the topic and `"source": "recording"`. That is the format ingest takes, see its README. ingest answers a report without a source with 422, and such a report would only land in `rejected.tsv`.
 - The recording is moved in time, so that its first report is now. All reports move by the same amount, so the map looks live and the 7 day retention keeps them. The recording averages 39 reports per second, so at 50 per second the replay runs about 1.3 times faster, and the report times run ahead of the clock by about 18 minutes per hour, 9 minutes in the 30 minute run of infra #28. That is accepted: ingest, tracker and watch take a time in the future. `--original-time` sends the times of 5 November instead.
 - 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway.

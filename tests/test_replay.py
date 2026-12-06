@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from loadgen.recording import Report
+from loadgen import replay as replay_module
 from loadgen.replay import Log, SetupError, Stats, classify, main, replay
 
 
@@ -166,9 +167,20 @@ def test_keeps_the_stated_rate(tmp_path):
 @pytest.mark.parametrize(
     "option, value, message",
     [("--rate", "0", "must be more than 0"), ("--rate", "nan", "must be more than 0"), ("--rate", "fast", "invalid float value")]
-    + [("--max-in-flight", "0", "must be more than 0"), ("--minutes", "-1", "must be more than 0")],
+    + [("--max-in-flight", "0", "must be more than 0"), ("--minutes", "-1", "must be more than 0")]
+    + [("--timeout", "0", "must be more than 0"), ("--read-timeout", "0", "must be more than 0")]
+    + [("--max-reads-in-flight", "0", "must be more than 0"), ("--read-rate", "-1", "must be 0 or more")],
 )
-def test_an_option_that_must_be_more_than_0(capsys, option, value, message):
+def test_an_option_with_a_value_that_cannot_work(capsys, option, value, message):
     with pytest.raises(SystemExit) as stopped:
         main(["recording", option, value])
     assert stopped.value.code == 2 and f"argument {option}: {message}" in capsys.readouterr().err
+
+
+def test_the_last_line_counts_what_could_not_be_read(tmp_path, monkeypatch, capsys):
+    async def run(args, log, stats, reads):
+        stats.sent, stats.unreadable = 1, 3
+
+    monkeypatch.setattr(replay_module, "run", run)
+    main([str(tmp_path), "--out", str(tmp_path / "runs")])
+    assert "unreadable 3," in capsys.readouterr().out
