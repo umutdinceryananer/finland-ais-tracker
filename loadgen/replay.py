@@ -3,8 +3,9 @@
 Every report that ingest accepts with a 2xx goes into `accepted.tsv` as soon as the answer
 arrives, so the list survives a crash of the load generator. A report without a 2xx answer is sent
 again with the same body, so with the same key, until ingest accepts it. Only an answer that says
-the report itself is wrong, a 4xx other than 408 and 429, ends the retries. The report then goes
-into `rejected.tsv`. Next to the writes, `reads.py` sends reads to watch at their own rate.
+the report itself is wrong, 400, 413 or 422, ends the retries, and the report goes into
+`rejected.tsv`. An answer about the address or the login, like 404, stops a run in which ingest has
+accepted nothing yet. Next to the writes, `reads.py` sends reads to watch at their own rate.
 """
 
 import argparse
@@ -288,6 +289,13 @@ def positive(kind: type) -> Callable[[str], float]:
     return parse
 
 
+def zero_or_more(text: str) -> float:
+    value = float(text)
+    if not value >= 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return value
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m loadgen", description=__doc__.split("\n")[0])
     parser.add_argument("recording", help="the folder with the ais-*.tsv.gz parts")
@@ -304,19 +312,19 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--max-in-flight", type=positive(int), default=200, help="reports that may wait for an answer at once (default: %(default)s)"
     )
-    parser.add_argument("--timeout", type=float, default=10, help="seconds to wait for one answer (default: %(default)s)")
+    parser.add_argument("--timeout", type=positive(float), default=10, help="seconds to wait for one answer (default: %(default)s)")
     reading = parser.add_argument_group("reads from watch (infra #27)")
     reading.add_argument("--read-url", help="where watch answers (default: the same as --url)")
-    reading.add_argument("--read-rate", type=float, default=20, help="reads per second, 0 for none (default: %(default)s)")
+    reading.add_argument("--read-rate", type=zero_or_more, default=20, help="reads per second, 0 for none (default: %(default)s)")
     reading.add_argument(
         "--positions-path", default="/v1/positions", help="the latest positions of all ships (default: %(default)s)"
     )
     reading.add_argument(
         "--track-path", default="/v1/ships/{mmsi}/track", help="one ship's track (default: %(default)s)"
     )
-    reading.add_argument("--read-timeout", type=float, default=5, help="seconds to wait for one read (default: %(default)s)")
+    reading.add_argument("--read-timeout", type=positive(float), default=5, help="seconds to wait for one read (default: %(default)s)")
     reading.add_argument(
-        "--max-reads-in-flight", type=int, default=100, help="reads that may wait for an answer at once (default: %(default)s)"
+        "--max-reads-in-flight", type=positive(int), default=100, help="reads that may wait for an answer at once (default: %(default)s)"
     )
     args = parser.parse_args(argv)
 
@@ -339,7 +347,7 @@ def main(argv: list[str] | None = None) -> None:
         else:
             print(
                 f"Sent {stats.sent}, accepted {stats.accepted}, rejected {stats.rejected}, retries {stats.retries}, "
-                f"paused {stats.paused_seconds:.0f} s. Lists in {folder}",
+                f"unreadable {stats.unreadable}, paused {stats.paused_seconds:.0f} s. Lists in {folder}",
                 flush=True,
             )
             if args.read_rate > 0:
