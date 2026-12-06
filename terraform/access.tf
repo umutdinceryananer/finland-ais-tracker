@@ -32,10 +32,10 @@ resource "waldur_openstack_security_group" "bastion" {
   # Waldur's order (plan-summary.jq). Before the list really changes, put it in that order, so
   # that Waldur sets only the rule that is new (docs/access.md).
   rules = [
-    merge(local.ping, { cidr = local.admin.umut }),
-    merge(local.ssh, { cidr = local.admin.nastya }),
     merge(local.ping, { cidr = local.admin.nastya }),
     merge(local.ssh, { cidr = local.admin.umut }),
+    merge(local.ping, { cidr = local.admin.umut }),
+    merge(local.ssh, { cidr = local.admin.nastya }),
     merge(local.ping, { cidr = local.admin.nikolai }),
     merge(local.ssh, { cidr = local.admin.nikolai }),
   ]
