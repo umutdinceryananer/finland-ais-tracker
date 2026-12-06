@@ -9,7 +9,8 @@ locals {
     umut = "193.40.240.0/20" # TalTech's main campus with the dormitories, where Umut lives
     # The campus network gives Umut a new address now and then (193.40.241.49 until 2 December,
     # then 193.40.250.230), so his rules take the whole block that RIPE lists for the main campus.
-    nastya = "203.0.113.11/32" # at home
+    nastya  = "203.0.113.11/32" # at home
+    nikolai = "203.0.113.10/32" # at home
   }
   ssh  = { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 22, to_port = 22, description = "SSH" }
   ping = { direction = "ingress", ethertype = "IPv4", protocol = "icmp", from_port = -1, to_port = -1, description = "ping" }
@@ -35,6 +36,8 @@ resource "waldur_openstack_security_group" "bastion" {
     merge(local.ssh, { cidr = local.admin.nastya }),
     merge(local.ping, { cidr = local.admin.umut }),
     merge(local.ssh, { cidr = local.admin.umut }),
+    merge(local.ping, { cidr = local.admin.nikolai }),
+    merge(local.ssh, { cidr = local.admin.nikolai }),
   ]
 }
 
