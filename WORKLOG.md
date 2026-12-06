@@ -71,3 +71,10 @@
 | 2026-12-06 | Umut | Ran the load generator from the bastion against production for 30 minutes, 50 reports and 20 reads a second. All 90,001 reports were accepted at the first try, the 89,793 different ones from 621 ships are in the database once each, every counter is right, and 95 % of the reads were answered within 23 ms. The check ran from a laptop, because no member keeps cluster access on the shared bastion. Put the measured memory of every machine and pod into the decisions, in place of the estimate | #28 |
 | 2026-12-06 | Umut | Took Nastya's review of ingest's deploy into ingest, watch and tracker. A deploy now finds room for its new pod while a machine is down, and the pods get no token for the Kubernetes API. Wrote into docs/deploy.md that a change to the shared template changes every service | #24, #25, #26, iti8801-rebased-ingest!3 |
 | 2026-12-06 | Umut | Ran the load generator from the bastion against production for 15 minutes at 100 reports and 20 reads a second. All 90,001 reports were accepted at the first try, the 89,793 different ones are in the database once each, and the queue never held more than 3. ingest and tracker used up to 0.2 CPU per pod, and their memory stayed as at 50 a second | #28 |
+Here is the updated list reflecting those specific references:
+| 2026-12-06 | Nastya | Service running in staging, processed its first report; merged with all review changes included | infra !4 |
+| 2026-12-05 | Nastya | Reviewed infra !8, !12, !14, !17 and loadgen !1 (post-merge review), created new MRs based on comments left | infra !8, !12, !14, !17, loadgen !1 |
+| 2026-12-05 | Nastya | Reviewed watcher | infra !19 |
+| 2026-12-04 | Nastya | Configured and verified SSH access to the bastion host (193.40.156.144, user ubuntu) | — |
+| 2026-12-04 | Nastya | Prepared ingest code from infra !4 to move into its own repo, with Dockerfile and deploy/ setup | #24 |
+| 2026-12-01 | Nastya | Moved ingest into its own dedicated repository | ingest #9 |
