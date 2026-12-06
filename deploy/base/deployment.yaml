@@ -20,6 +20,8 @@ spec:
       labels:
         app.kubernetes.io/name: watch
     spec:
+      # watch does not use the Kubernetes API, so its pods get no token for it.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -63,8 +65,8 @@ spec:
             preStop:
               sleep:
                 seconds: 5
-          # Memory is tight in the cluster (infra docs/decisions.md, Memory estimate). With 200
-          # made-up ships watch took 69 MiB on a laptop. To be measured in staging under load.
+          # In the run of infra #28, 20 reads a second over two pods with about 600 ships, a pod
+          # used 42 MiB and at most 0.1 CPU (infra docs/decisions.md, Memory estimate).
           resources:
             requests:
               cpu: 50m
