@@ -14,7 +14,7 @@ import os
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Iterable
+from typing import Callable, Iterable
 
 import httpx
 
@@ -31,6 +31,7 @@ class Stats:
     in_flight: int = 0
     next_due: float = 0.0  # event loop time when the next report is due
     paused_seconds: float = 0.0  # time the replay waited for ingest and did not catch up on
+    unreadable: int = 0  # places in the recording that could not be read and were skipped
 
 
 KEY_COLUMNS = "mmsi\ttime\tlat\tlon"
@@ -74,9 +75,23 @@ class Log:
         self._rejected.close()
 
 
-def is_permanent(status: int) -> bool:
-    """True when sending the same report again cannot help."""
-    return 400 <= status < 500 and status not in (408, 429)
+class SetupError(Exception):
+    """ingest's address or login is wrong, so no report can get through."""
+
+
+def classify(status: int) -> str:
+    """What to do with a report after this answer: "accepted", "rejected", "retry" or "setup".
+
+    "setup" is every answer that is about the address or the login and not about the report, like a
+    redirect, 401 or 404.
+    """
+    if 200 <= status < 300:
+        return "accepted"
+    if status in (400, 413, 422):  # the report itself is wrong
+        return "rejected"
+    if status in (408, 425, 429) or status >= 500:
+        return "retry"
+    return "setup"
 
 
 async def send(
@@ -98,14 +113,21 @@ async def send(
         except httpx.HTTPError:
             pass  # no answer, for example while the app address moves: send it again
         else:
-            if answer.is_success:
+            verdict = classify(answer.status_code)
+            if verdict == "accepted":
                 log.accepted(report, attempts)
                 stats.accepted += 1
                 return
-            if is_permanent(answer.status_code):
+            if verdict == "rejected":
                 log.rejected(report, answer.status_code, answer.text)
                 stats.rejected += 1
                 return
+            if verdict == "setup" and stats.accepted == 0:
+                # Nothing got through yet, so the address or the login is wrong. Once ingest has
+                # accepted a report, the address is right, and a report is sent again after such an
+                # answer too: a Traefik that just started, for example after its machine was
+                # hard-rebooted, answers 404 until it knows the Ingresses.
+                raise SetupError(f"{answer.request.url} answered {answer.status_code}: is the address or the login wrong?")
         await asyncio.sleep(backoff)
         backoff = min(backoff * 2, max_backoff)
 
@@ -124,20 +146,25 @@ async def replay(
 
     When ingest is slow or down, at most max_in_flight reports wait for an answer and the rest wait
     to be sent. Afterwards the replay goes on at the stated rate instead of catching up in a burst.
+    An error while sending, a SetupError or a list that cannot be written, stops the replay at once
+    and is raised.
     """
     loop = asyncio.get_running_loop()
     slots = asyncio.Semaphore(max_in_flight)
     tasks: set[asyncio.Task] = set()
+    errors: list[BaseException] = []
 
     def done(task: asyncio.Task) -> None:
         tasks.discard(task)
         stats.in_flight -= 1
         slots.release()
+        if not task.cancelled() and task.exception() is not None:
+            errors.append(task.exception())
 
     interval = 1 / rate
     stats.next_due = loop.time()
     for report in reports:
-        if stop_at is not None and loop.time() >= stop_at:
+        if errors or (stop_at is not None and loop.time() >= stop_at):
             break
         wait = stats.next_due - loop.time()
         if wait > 0:
@@ -153,8 +180,13 @@ async def replay(
         task = asyncio.create_task(send(client, report, log, stats, first_backoff))
         tasks.add(task)
         task.add_done_callback(done)
-    if tasks:
-        await asyncio.gather(*tasks)
+    if tasks and not errors:
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_EXCEPTION)
+    if errors:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise errors[0]
 
 
 async def print_progress(stats: Stats, log: Log, every: float = 10.0) -> None:
@@ -178,7 +210,13 @@ async def print_progress(stats: Stats, log: Log, every: float = 10.0) -> None:
 
 async def run(args: argparse.Namespace, log: Log, stats: Stats) -> None:
     shift = 0 if args.original_time else int(time.time()) - recording.first_time(args.recording)
-    reports: Iterable[Report] = recording.read(args.recording, shift)
+
+    def skip(where: str) -> None:
+        stats.unreadable += 1
+        if stats.unreadable <= 10:
+            print(f"Skipped {where}: it cannot be read", flush=True)
+
+    reports: Iterable[Report] = recording.read(args.recording, shift, skip)
     if args.limit is not None:
         reports = itertools.islice(reports, args.limit)
 
@@ -199,13 +237,27 @@ async def run(args: argparse.Namespace, log: Log, stats: Stats) -> None:
             progress.cancel()
 
 
+def positive(kind: type) -> Callable[[str], float]:
+    """For an option that must be more than 0: --rate 0 would divide by zero, and --max-in-flight 0
+    would wait forever."""
+
+    def parse(text: str) -> float:
+        value = kind(text)
+        if not value > 0:  # also catches nan
+            raise argparse.ArgumentTypeError("must be more than 0")
+        return value
+
+    parse.__name__ = kind.__name__  # what argparse calls a value it cannot read
+    return parse
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m loadgen", description=__doc__.split("\n")[0])
     parser.add_argument("recording", help="the folder with the ais-*.tsv.gz parts")
     parser.add_argument("--url", default="http://localhost:8000", help="where ingest answers (default: %(default)s)")
-    parser.add_argument("--rate", type=float, default=50, help="reports per second (default: %(default)s)")
-    parser.add_argument("--minutes", type=float, help="stop sending new reports after this many minutes")
-    parser.add_argument("--limit", type=int, help="send at most this many reports")
+    parser.add_argument("--rate", type=positive(float), default=50, help="reports per second (default: %(default)s)")
+    parser.add_argument("--minutes", type=positive(float), help="stop sending new reports after this many minutes")
+    parser.add_argument("--limit", type=positive(int), help="send at most this many reports")
     parser.add_argument(
         "--original-time",
         action="store_true",
@@ -213,7 +265,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     parser.add_argument("--out", default="runs", help="folder for the run's lists (default: %(default)s)")
     parser.add_argument(
-        "--max-in-flight", type=int, default=200, help="reports that may wait for an answer at once (default: %(default)s)"
+        "--max-in-flight", type=positive(int), default=200, help="reports that may wait for an answer at once (default: %(default)s)"
     )
     parser.add_argument("--timeout", type=float, default=10, help="seconds to wait for one answer (default: %(default)s)")
     args = parser.parse_args(argv)
@@ -225,6 +277,8 @@ def main(argv: list[str] | None = None) -> None:
         asyncio.run(run(args, log, stats))
     except KeyboardInterrupt:
         print("Stopped. Reports that were still waiting for an answer are not in accepted.tsv.", flush=True)
+    except SetupError as error:
+        parser.exit(2, f"Stopped: {error}\n")
     finally:
         log.close()
         print(
