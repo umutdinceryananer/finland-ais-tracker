@@ -72,6 +72,23 @@ It first asks ingest's `/healthz`, and stops if that does not answer 200. Then i
 
 When it stops, it prints the totals of both. `--url` is ingest and `--read-url` is watch; in the cluster both are the app address, so `--read-url` can be left out there. Stop it with Ctrl+C. Other options: `--rate 100` for the higher test rate, `--read-rate` for the reads, 0 for none, `--minutes` and `--limit` to stop early, `--original-time`, and `--out` for where the lists go. `python -m loadgen --help` lists them all.
 
+## How it is deployed
+
+It runs on the bastion and sends to the app address, the way users reach the app, through Traefik on 8443 (infra #28).
+
+- The bastion needs one setup, as root: `ssh ubuntu@193.40.156.144 'sudo sh -s' < deploy/setup-bastion.sh`. It installs Python's `venv`, makes `/opt/loadgen` for the releases and `/srv/loadgen` for the recording and the runs, and adds the command `loadgen`.
+- Every merge to main runs the tests and then the job `install` on the deploy runner (`deploy/install.sh`). It builds that commit in a folder of its own, `/opt/loadgen/releases/<commit>-<job>`, with its own virtual environment, and points `/opt/loadgen/current` at it only once it works. A failed install removes its folder and leaves the last release in use, and a retried job builds a new folder instead of replacing the one in use. The three newest releases stay, so going back is pointing `current` at an older one.
+- The recording is not in git. It lies in `/srv/loadgen/recording`, copied there by hand with `scp`. Check that the parts arrived whole with `sha256sum`.
+
+To run it, SSH to the bastion and start it from `/srv/loadgen`, so that the lists of the run go to `/srv/loadgen/runs`:
+
+```
+cd /srv/loadgen
+loadgen recording --url https://ships.yananer.dev:8443
+```
+
+Set up on 3 December: the setup ran on the bastion, the install script ran as the deploy runner's user like the job does, and the recording is in place. From the bastion the load generator reached the app address, and stopped because ingest is not deployed yet.
+
 ## What it sends
 
 - Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped. So is a line that cannot be read, and the rest of a part that breaks off, and the run counts them. This recording has neither.
