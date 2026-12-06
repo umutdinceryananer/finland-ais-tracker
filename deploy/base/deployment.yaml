@@ -26,6 +26,8 @@ spec:
       labels:
         app.kubernetes.io/name: tracker
     spec:
+      # tracker does not use the Kubernetes API, so its pods get no token for it.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -49,9 +51,9 @@ spec:
             exec:
               command: ["test", "-f", "/run/tracker/ready"]
             periodSeconds: 5
-          # Memory is tight in the cluster (infra docs/decisions.md, Memory estimate). tracker
-          # holds at most 50 reports at a time (PREFETCH), which is little. To be measured in
-          # staging under load.
+          # tracker holds at most 50 reports at a time (PREFETCH). In the run of infra #28, 50
+          # reports a second over two pods, a pod used 29 MiB and at most 0.12 CPU (infra
+          # docs/decisions.md, Memory estimate).
           resources:
             requests:
               cpu: 50m
