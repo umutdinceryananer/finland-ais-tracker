@@ -1,0 +1,9 @@
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; font: 15px/1.4 system-ui, sans-serif; color: #1f2933; }
+header { display: flex; align-items: baseline; gap: 1.5rem; padding: 0.4rem 1rem; }
+h1 { font-size: 1.2rem; margin: 0; }
+#state { margin: 0; }
+/* When the positions stop being new, the line has to be seen at once. */
+#state.late { background: #b42318; color: #fff; font-weight: 600; padding: 0.1rem 0.6rem; border-radius: 3px; }
+#map { flex: 1; }
+.ship { font-variant-numeric: tabular-nums; }
