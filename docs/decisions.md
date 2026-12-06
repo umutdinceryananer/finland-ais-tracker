@@ -15,7 +15,7 @@ Where this file and an older note disagree, this file is the current one.
 | Language | Python with FastAPI by default. Go only where it is really needed |
 | Map page | Plain HTML and JavaScript with Leaflet, served by `watch` |
 | Data sources | The 13 hour Digitraffic recording, replayed by the load generator, and the live Digitraffic feed through a bridge. Each report carries its source |
-| Stated load | 50 writes and 20 reads per second. Writes are also tested at 100 per second. The recording and the live feed together are about 90 writes per second |
+| Stated load | 50 writes and 20 reads per second. Writes are also tested at 100 per second. Both were run from the bastion against production on 6 December (#28): 30 minutes at 50 writes and 15 minutes at 100, each with 20 reads per second. Every write was accepted at the first try and is in the database once. At 100 writes the busiest machine used at most 62 % of its CPU and 54 % of its memory. The recording and the live feed together are about 90 writes per second |
 | Data retention | Positions are kept for 7 days |
 
 ## Platform
