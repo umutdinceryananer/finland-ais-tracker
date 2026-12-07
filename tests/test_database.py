@@ -226,6 +226,25 @@ def test_the_migrate_command_makes_the_tables(empty_schema, monkeypatch):
     assert asyncio.run(_tables(address, schema)) == TABLES
 
 
+@needs_postgres
+def test_a_table_made_by_hand_stops_the_migration_and_nothing_is_recorded(empty_schema):
+    schema, address = empty_schema
+
+    async def run():
+        conn = await asyncpg.connect(address)
+        try:
+            await conn.execute("CREATE TABLE positions (mmsi integer)")
+            with pytest.raises(asyncpg.DuplicateTableError):
+                await migrate(conn)
+            return await conn.fetchval("SELECT count(*) FROM schema_migrations")
+        finally:
+            await conn.close()
+
+    # Recorded as applied, the file's later tables, ship_counts, would never be made.
+    assert asyncio.run(run()) == 0
+    assert asyncio.run(_tables(address, schema)) == ["positions", "schema_migrations"]
+
+
 def test_the_migrate_command_waits_for_a_database_that_fails_over(monkeypatch):
     attempts = []
 

@@ -109,18 +109,13 @@ async def _apply_new(conn: asyncpg.Connection, directory: Path) -> list[str]:
         if already:
             continue
         statements = _statements(path.read_text(encoding="utf-8"))
-        try:
-            async with conn.transaction():
-                for statement in statements:
-                    await conn.execute(statement)
-                await conn.execute(
-                    "INSERT INTO schema_migrations (name) VALUES ($1)", path.name
-                )
-        except asyncpg.DuplicateTableError:
-            # The tables were created by hand from the same file.
+        # The whole file and its name, or nothing. A table that is there already, made by hand,
+        # stops the migration with an error: the rest of the file would otherwise never run.
+        async with conn.transaction():
+            for statement in statements:
+                await conn.execute(statement)
             await conn.execute(
-                "INSERT INTO schema_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING",
-                path.name,
+                "INSERT INTO schema_migrations (name) VALUES ($1)", path.name
             )
         applied.append(path.name)
     return applied

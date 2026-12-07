@@ -53,7 +53,7 @@ Milestones and issues for all five repos live in the [infra repo](https://gitlab
 
 ## How to run it
 
-You need Python 3.10 or newer and Docker. tracker reads the `ais.reports` queue and writes to PostgreSQL. ingest does not have to be running. PostgreSQL is published on port 5433, so a database already installed on 5432 is left alone.
+You need Python 3.13, the version in its image, or newer, and Docker. tracker reads the `ais.reports` queue and writes to PostgreSQL. ingest does not have to be running. PostgreSQL is published on port 5433, so a database already installed on 5432 is left alone.
 
 ```
 docker compose up -d --wait            # RabbitMQ on localhost:5672, PostgreSQL on localhost:5433
@@ -129,7 +129,7 @@ tracker is built and deployed by the shared pipeline of [infra `ci/`](https://gi
 
 tracker reads `RABBITMQ_URL` and `DATABASE_URL` from the Secrets `rabbitmq` and `postgres-tracker` of its namespace. It writes through the address of the primary, as the role that owns the database. One pod opens at most 5 connections. The database allows 50 in all, for tracker and watch together.
 
-tracker answers no requests, so it has no Service, and Kubernetes has nothing to ask it. A new pod counts as ready after it has run for 15 seconds. One that stops right after its start, as with a wrong password, never gets that far, and the deploy puts the version before back.
+tracker answers no requests, so it has no Service, and Kubernetes has nothing to ask it. Instead tracker writes a file, `READY_FILE`, once it reads the queue, and Kubernetes looks for that file. A new pod counts after the file has been there for 15 seconds. One that cannot reach RabbitMQ or PostgreSQL gives up after 10 seconds and stops. Such a pod, or one that stops right after its start, as with a wrong password, never gets that far, and the deploy puts the version before back.
 
 ### Migrations
 

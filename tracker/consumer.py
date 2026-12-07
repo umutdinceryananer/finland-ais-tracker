@@ -3,16 +3,21 @@
 import asyncio
 import logging
 import signal
+from pathlib import Path
 
 import aio_pika
 import asyncpg
 from aio_pika import ExchangeType
+from yarl import URL
 
 from .config import (
     COMMAND_TIMEOUT,
     CONNECT_TIMEOUT,
+    DB_IDLE_SECONDS,
     EXCHANGE,
+    HEARTBEAT,
     QUEUE,
+    RECONNECT,
     ROUTING_KEY,
     database_url,
     log_level,
@@ -20,11 +25,23 @@ from .config import (
     pool_size,
     prefetch,
     rabbitmq_url,
+    ready_file,
     retry_seconds,
 )
 from .store import InvalidReport, migrate, parse_report, save_report
 
 log = logging.getLogger("tracker")
+
+
+async def connect_queue() -> aio_pika.abc.AbstractRobustConnection:
+    """Connects to RabbitMQ, and again whenever the connection drops.
+
+    Without a timeout a RabbitMQ that takes the connection and then does not answer keeps
+    tracker waiting without end. With one, the first connection fails and tracker stops.
+    """
+    # In the address, because the library takes the heartbeat only from there.
+    url = URL(rabbitmq_url()).update_query(heartbeat=HEARTBEAT, reconnect_interval=RECONNECT)
+    return await aio_pika.connect_robust(url, timeout=CONNECT_TIMEOUT)
 
 
 async def declare(channel: aio_pika.Channel):
@@ -87,17 +104,26 @@ async def main() -> None:
         level=log_level(),
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    ready_path = ready_file()
+    ready = Path(ready_path) if ready_path else None
+    if ready is not None:
+        # Left by a run before this one in the same pod, it would say that this one works.
+        ready.unlink(missing_ok=True)
     pool = None
     connection = None
     try:
+        # One connection at the start, so that tracker stops when PostgreSQL does not answer.
+        # With min_size=1 the pool would keep its last one open without end.
         pool = await asyncpg.create_pool(
             database_url(),
-            min_size=1,
+            init_size=1,
+            min_size=0,
             max_size=pool_size(),
+            max_inactive_connection_lifetime=DB_IDLE_SECONDS,
             timeout=CONNECT_TIMEOUT,
             command_timeout=COMMAND_TIMEOUT,
         )
-        connection = await aio_pika.connect_robust(rabbitmq_url())
+        connection = await connect_queue()
         # In the cluster a Job has applied the migrations before this pod started.
         if migrate_on_start():
             async with pool.acquire() as conn:
@@ -113,8 +139,12 @@ async def main() -> None:
 
         await queue.consume(on_message)
         log.info("reading queue %s", queue.name)
+        if ready is not None:
+            ready.touch()
         await _wait_for_stop()
     finally:
+        if ready is not None:
+            ready.unlink(missing_ok=True)
         if connection is not None:
             await connection.close()
         if pool is not None:

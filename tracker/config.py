@@ -6,9 +6,24 @@ QUEUE = "ais.reports"
 ROUTING_KEY = "report"
 
 # A query on a connection to a rebooted PostgreSQL gets no answer. Give up
-# after 10 seconds and let RabbitMQ deliver the report again.
+# after 10 seconds and let RabbitMQ deliver the report again. A connection to
+# RabbitMQ or PostgreSQL that is taken and then gets no answer is given up after
+# as long, so tracker stops and starts again instead of waiting without end.
 CONNECT_TIMEOUT = 10
 COMMAND_TIMEOUT = 10
+
+# A machine that dies does not close its connections, so silence is the only sign. tracker and
+# RabbitMQ send each other a heartbeat, and tracker gives a connection up after
+# (HEARTBEAT + 1) * 3 seconds without one: after 18 s. With the library's 60 it is 183 s, as
+# ingest showed (infra #38). RabbitMQ gives a silent tracker up after 2 to 3 heartbeats, and
+# only then hands the reports that it held to another one. RabbitMQ advises against less than 5.
+HEARTBEAT = 5
+# How long tracker waits before it tries again to connect. The library's default is 5.
+RECONNECT = 1
+
+# How long a connection to PostgreSQL may lie unused before tracker closes it. One whose machine
+# died looks fine until it is used, and then costs a report 20 s.
+DB_IDLE_SECONDS = 60
 
 
 def rabbitmq_url() -> str:
@@ -55,3 +70,13 @@ def migrate_on_start() -> bool:
     MIGRATE_ON_START=0.
     """
     return os.environ.get("MIGRATE_ON_START", "1") != "0"
+
+
+def ready_file() -> str | None:
+    """The file that tracker writes once it reads the queue, and removes when it stops.
+
+    tracker answers no requests, so in the cluster Kubernetes looks for this file to know that
+    a new pod works (deploy/base/deployment.yaml). Not set on a laptop, and then no file is
+    written.
+    """
+    return os.environ.get("READY_FILE") or None

@@ -18,6 +18,9 @@ patches:
           - maxSkew: 1
             topologyKey: kubernetes.io/hostname
             whenUnsatisfiable: DoNotSchedule
+            # A machine that is down does not count, so a deploy during that time still finds room
+            # for the new pod on the other two.
+            nodeTaintsPolicy: Honor
             labelSelector:
               matchLabels:
                 app.kubernetes.io/name: tracker
