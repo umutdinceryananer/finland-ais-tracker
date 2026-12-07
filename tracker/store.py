@@ -15,9 +15,16 @@ MIGRATIONS = Path(__file__).resolve().parent.parent / "migrations"
 # The number of the PostgreSQL advisory lock that a migration holds while it runs.
 MIGRATION_LOCK = 8801
 
+# Where a report can come from. ingest takes no other.
+SOURCES = ("recording", "live")
+
+# How long a migration may wait for a table. While it waits, everything else that needs the table
+# waits behind it, and a backup holds every table as long as it runs.
+MIGRATION_LOCK_TIMEOUT = "5s"
+
 INSERT_POSITION = """
-INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading, source)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT DO NOTHING
 RETURNING 1
 """
@@ -72,6 +79,9 @@ def parse_report(body: bytes) -> dict:
         if not -32768 <= heading <= 32767:
             raise InvalidReport("heading does not fit the column")
         report["heading"] = heading
+    # A source that tracker does not know is no reason to lose the position.
+    if data.get("source") in SOURCES:
+        report["source"] = data["source"]
     return report
 
 
@@ -112,6 +122,7 @@ async def _apply_new(conn: asyncpg.Connection, directory: Path) -> list[str]:
         # The whole file and its name, or nothing. A table that is there already, made by hand,
         # stops the migration with an error: the rest of the file would otherwise never run.
         async with conn.transaction():
+            await conn.execute(f"SET LOCAL lock_timeout = '{MIGRATION_LOCK_TIMEOUT}'")
             for statement in statements:
                 await conn.execute(statement)
             await conn.execute(
@@ -137,6 +148,7 @@ async def save_report(conn: asyncpg.Connection, report: dict) -> bool:
             report.get("sog"),
             report.get("cog"),
             report.get("heading"),
+            report.get("source"),
         )
         if inserted:
             await conn.execute(INSERT_COUNT, report["mmsi"])

@@ -53,6 +53,14 @@ def test_parse_keeps_the_optional_fields():
     assert "navStat" not in report
 
 
+def test_parse_keeps_a_known_source_and_never_drops_a_report_for_another():
+    assert parse_report(json.dumps({**SAMPLE, "source": "live"}).encode())["source"] == "live"
+    for source in (None, "satellite", 7, ["live"]):
+        report = parse_report(json.dumps({**SAMPLE, "source": source}).encode())
+        assert report["mmsi"] == SAMPLE["mmsi"]
+        assert "source" not in report
+
+
 def test_parse_rejects_a_report_without_a_position():
     with pytest.raises(InvalidReport):
         parse_report(b'{"mmsi": 230123456, "time": 1730800000}')

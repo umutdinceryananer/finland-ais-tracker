@@ -14,7 +14,7 @@ import uuid
 import asyncpg
 import pytest
 
-from tracker import config
+from tracker import config, store
 from tracker import migrate as migrate_command
 from tracker.config import database_url
 from tracker.consumer import handle_message
@@ -147,6 +147,31 @@ def test_the_saved_row_has_the_columns_that_watch_reads():
     assert row["heading"] == 511
 
 
+@needs_postgres
+def test_the_source_is_saved_and_the_version_before_still_saves_without_it():
+    """That version runs on the new table during a deploy, and for good after a rollback."""
+    report = {"mmsi": 230123464, "time": 1730800003, "lat": 59.95, "lon": 24.9, "source": "live"}
+
+    async def run():
+        await _saved([report])
+        conn = await asyncpg.connect(database_url())
+        try:
+            await conn.execute(
+                "INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading)"
+                " VALUES ($1, $2, 59.96, 24.9, 11.2, 90.5, 511)",
+                report["mmsi"],
+                report["time"] + 1,
+            )
+            rows = await conn.fetch(
+                "SELECT source FROM positions WHERE mmsi = $1 ORDER BY time", report["mmsi"]
+            )
+        finally:
+            await conn.close()
+        return [row["source"] for row in rows]
+
+    assert asyncio.run(run()) == ["live", None]
+
+
 @pytest.fixture
 def empty_schema():
     """The address of the test database with a schema of its own that has nothing in it, so a
@@ -243,6 +268,30 @@ def test_a_table_made_by_hand_stops_the_migration_and_nothing_is_recorded(empty_
     # Recorded as applied, the file's later tables, ship_counts, would never be made.
     assert asyncio.run(run()) == 0
     assert asyncio.run(_tables(address, schema)) == ["positions", "schema_migrations"]
+
+
+@needs_postgres
+def test_a_migration_does_not_wait_long_for_a_table_in_use(empty_schema, monkeypatch, tmp_path):
+    """While it waits, every report that tracker wants to save waits behind it."""
+    _, address = empty_schema
+    monkeypatch.setattr(store, "MIGRATION_LOCK_TIMEOUT", "200ms")
+    (tmp_path / "002_source.sql").write_text("ALTER TABLE positions ADD COLUMN source text;")
+
+    async def run():
+        conn = await asyncpg.connect(address)
+        backup = await asyncpg.connect(address)
+        try:
+            await conn.execute("CREATE TABLE positions (mmsi integer)")
+            async with backup.transaction():
+                await backup.execute("LOCK TABLE positions IN ACCESS SHARE MODE")  # as pg_dump does
+                with pytest.raises(asyncpg.LockNotAvailableError):
+                    await migrate(conn, tmp_path)
+            return await migrate(conn, tmp_path)  # the backup is done
+        finally:
+            await backup.close()
+            await conn.close()
+
+    assert asyncio.run(run()) == ["002_source.sql"]
 
 
 def test_the_migrate_command_waits_for_a_database_that_fails_over(monkeypatch):

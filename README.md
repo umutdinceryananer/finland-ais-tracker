@@ -67,7 +67,7 @@ python -m tracker
 
 On startup it applies the SQL files in `migrations/` that the database does not have yet, so the first start makes the tables. Leave it running. `python -m tracker.migrate` applies them and stops. The cluster runs that before each deploy, see [In the cluster](#in-the-cluster).
 
-A message is acknowledged only after the position and the per-ship counter are committed. If PostgreSQL fails, the message is not acknowledged and RabbitMQ delivers it again. The same report a second time does not add a row and does not increase the counter. The key is MMSI, time, latitude and longitude, so two positions for one ship at the same second are both kept. watch reads these column names.
+A message is acknowledged only after the position and the per-ship counter are committed. If PostgreSQL fails, the message is not acknowledged and RabbitMQ delivers it again. The same report a second time does not add a row and does not increase the counter. The key is MMSI, time, latitude and longitude, so two positions for one ship at the same second are both kept. watch reads these column names. `source` says where a report came from, `recording` or `live`.
 
 Send the same report twice. Start tracker first, so the exchange exists, then publish this JSON twice to the exchange `ais.reports` with routing key `report`. The management UI is at http://localhost:15672 (guest / guest).
 
@@ -133,7 +133,7 @@ tracker answers no requests, so it has no Service, and Kubernetes has nothing to
 
 ### Migrations
 
-Each deploy first runs `python -m tracker.migrate` as the Job `tracker-migrate` (`deploy/migrate/`), with the image of the commit. It applies the files in `migrations/` that the database does not have yet, in the order of their names, each in one transaction. Only after it has succeeded are the pods replaced. If it fails, the deploy stops there and the old pods keep running. The pods themselves do not migrate: the image sets `MIGRATE_ON_START=0`.
+Each deploy first runs `python -m tracker.migrate` as the Job `tracker-migrate` (`deploy/migrate/`), with the image of the commit. It applies the files in `migrations/` that the database does not have yet, in the order of their names, each in one transaction. Only after it has succeeded are the pods replaced. If it fails, the deploy stops there and the old pods keep running. A migration waits at most 5 seconds for a table that is in use, by the hourly backup for example, because every write waits behind it. If it fails for that, start the job again. The pods themselves do not migrate: the image sets `MIGRATE_ON_START=0`.
 
 ```
 kubectl -n staging logs job/tracker-migrate
