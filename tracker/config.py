@@ -21,6 +21,10 @@ HEARTBEAT = 5
 # How long tracker waits before it tries again to connect. The library's default is 5.
 RECONNECT = 1
 
+# How long a connection to PostgreSQL may lie unused before tracker closes it. One whose machine
+# died looks fine until it is used, and then costs a report 20 s.
+DB_IDLE_SECONDS = 60
+
 
 def rabbitmq_url() -> str:
     return os.environ.get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")

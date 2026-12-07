@@ -13,6 +13,7 @@ from yarl import URL
 from .config import (
     COMMAND_TIMEOUT,
     CONNECT_TIMEOUT,
+    DB_IDLE_SECONDS,
     EXCHANGE,
     HEARTBEAT,
     QUEUE,
@@ -111,10 +112,14 @@ async def main() -> None:
     pool = None
     connection = None
     try:
+        # One connection at the start, so that tracker stops when PostgreSQL does not answer.
+        # With min_size=1 the pool would keep its last one open without end.
         pool = await asyncpg.create_pool(
             database_url(),
-            min_size=1,
+            init_size=1,
+            min_size=0,
             max_size=pool_size(),
+            max_inactive_connection_lifetime=DB_IDLE_SECONDS,
             timeout=CONNECT_TIMEOUT,
             command_timeout=COMMAND_TIMEOUT,
         )
