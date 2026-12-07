@@ -3,8 +3,17 @@ import logging
 
 import aio_pika
 from aio_pika import DeliveryMode, ExchangeType, Message
+from yarl import URL
 
 log = logging.getLogger("ingest.broker")
+
+# A machine that dies does not close its connections, so a silent RabbitMQ is the only sign.
+# ingest and RabbitMQ send each other a heartbeat, and ingest gives a connection up after
+# (HEARTBEAT + 1) * 3 seconds without one: after 18 s. With the library's 60 it was 183 s
+# (infra #38). RabbitMQ advises against less than 5.
+HEARTBEAT = 5
+# How long ingest waits before it tries again to connect. The library's default is 5.
+RECONNECT = 1
 
 
 class PublishError(Exception):
@@ -26,7 +35,8 @@ class Publisher:
         routing_key: str = "report",
         confirm_timeout: float = 5.0,
     ) -> None:
-        self._url = url
+        # In the address, because the library takes the heartbeat only from there.
+        self._url = URL(url).update_query(heartbeat=HEARTBEAT, reconnect_interval=RECONNECT)
         self._exchange_name = exchange
         self._queue_name = queue
         self._routing_key = routing_key
@@ -86,6 +96,14 @@ class Publisher:
         ) as exc:
             log.warning("publish failed: %r", exc)
             raise PublishError(str(exc) or exc.__class__.__name__) from exc
+        except asyncio.CancelledError as exc:
+            # When the library gives a silent connection up, it cancels the reports that still
+            # wait for their confirm. They have to end in a 503 too, so that the sender tries
+            # again. A cancel of the request itself goes on as it is.
+            if asyncio.current_task().cancelling():
+                raise
+            log.warning("publish failed: the connection to RabbitMQ was given up")
+            raise PublishError("the connection to RabbitMQ was given up") from exc
 
     async def close(self) -> None:
         if self._connection is not None:
