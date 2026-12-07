@@ -75,6 +75,7 @@
 | 2026-12-07 | Umut | Made ingest give up a dead RabbitMQ connection after 18 s and put it into production as v1.0.2. Hard-rebooted k3s-3 again under load, while it held the app address, the queue's leader and PostgreSQL's primary. The app answered again after 7.3 s, took reports again after 20 s, and all 25,833 different reports are in the database once each. Wrote the same fix for tracker | #38, iti8801-rebased-ingest!4, iti8801-rebased-tracker!3 |
 | 2026-12-07 | Umut | Wrote the post-mortem about the RabbitMQ connection that ingest held on to, and the cost report with ETAIS's bill and three days of measurements | #45, #46 |
 | 2026-12-07 | Umut | Stated the SLO, 99.9 % of the test reports accepted within 1 second over 7 days, and measured it with a test report from the bastion every 15 s. Added alerts for reports that are not accepted, reports that are not saved, and one from the logs. Fired all three in staging, and they reached Discord and resolved again | #36 |
+| 2026-12-07 | Umut | Corrected the READMEs, the decisions and the architecture diagram: the live feed, the ship events and the watch areas are planned, but not built | #29 |
 | 2026-12-06 | Nastya | Service running in staging, processed its first report; merged with all review changes included | infra !4 |
 | 2026-12-05 | Nastya | Reviewed infra !8, !12, !14, !17 and loadgen !1 (post-merge review), created new MRs based on comments left | infra !8, !12, !14, !17, loadgen !1 |
 | 2026-12-05 | Nastya | Reviewed watcher | infra !19 |
