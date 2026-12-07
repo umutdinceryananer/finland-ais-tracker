@@ -5,6 +5,36 @@
 # A hard reboot of one machine is part of the demo, and a k3s machine is back after about 30 s,
 # so the alerts about machines and pods wait two to ten minutes before they fire.
 groups:
+  # Reports stop in one of two places: before they are accepted, or between the queue and the
+  # database. Both alerts work without any traffic, because the bastion sends test reports
+  # (prometheus.yml, job report).
+  - name: reports
+    rules:
+      # When 5 of the last 16 test reports failed: a minute after the last accepted one, or after two
+      # minutes when only every second one is accepted, as on 6 December (docs/post-mortem.md). A
+      # hard reboot of one machine costs at most four, so it stays quiet.
+      - alert: ReportsNotAccepted
+        expr: avg_over_time(probe_success{job="report"}[4m]) < 0.7
+        labels:
+          severity: critical
+        annotations:
+          summary: "Reports to {{ $labels.namespace }} are not accepted"
+          description: >-
+            The bastion sends a test report every 15 s, like a ship would, and too many of them get no
+            202 within a second. Look at ingest's pods and their log: "publish failed" means that
+            RabbitMQ does not confirm. If AppAddressDown fires too, start there.
+
+      - alert: ReportsNotSaved
+        expr: max by (vhost) (rabbitmq_detailed_queue_messages{queue="ais.reports"}) > 100
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} reports to {{ $labels.vhost }} wait to be saved"
+          description: >-
+            Reports are accepted, but tracker does not save them fast enough, or not at all. They are
+            safe in RabbitMQ meanwhile. Look at tracker's pods and their log, and at PostgreSQL.
+
   - name: app
     rules:
       - alert: AppAddressDown

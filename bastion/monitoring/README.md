@@ -5,9 +5,9 @@ Metrics, logs, dashboards and alerts for the Ship Tracker (#31). They run on the
 | Where | What | Does |
 |---|---|---|
 | bastion | Prometheus 3.16 | Keeps the metrics 15 days. Scrapes node_exporter on all four machines itself, so a machine that stops answering shows within 15 s, and takes what Alloy pushes from the cluster |
-| bastion | blackbox_exporter 0.29 | Asks `https://ships.yananer.dev:8443` every 15 s the way a user does, and each machine's Traefik the way the watcher does |
+| bastion | blackbox_exporter 0.29 | Every 15 s it asks `https://ships.yananer.dev:8443` the way a user does, sends a test report the way a ship does, and asks each machine's Traefik the way the watcher does |
 | bastion | Alertmanager 0.35 | Sends every alert of `alerts.yml` to the team's Discord channel, and again when it is resolved |
-| bastion | Loki 3.7 | Keeps the pods' logs 7 days |
+| bastion | Loki 3.7 | Keeps the pods' logs 7 days, and checks them for the alert in `loki-alerts.yml` |
 | bastion | Grafana 13.3 | The dashboards: "Ship Tracker overview" of ours and "Node Exporter Full" from grafana.com |
 | bastion | node_exporter 1.13 | The bastion itself, its services (an alert when the watcher stops), and pg-backup's last success |
 | every k3s machine | node_exporter | The machine, on the host network, port 9100 |
@@ -47,10 +47,23 @@ powershell -NoProfile -Command Get-Clipboard |
 
 The watcher has its own copy in `/etc/watcher/discord-webhook` (`bastion/watcher/README.md`); the same URL may go into both.
 
+## The SLO
+
+**99 % of the test reports are accepted within 1 second, over 7 days.**
+
+The bastion sends a test report to production every 15 s (`prometheus.yml`, job `report`). It goes the whole way of a ship's report: the app address, Traefik, ingest and RabbitMQ. Only a 202 within a second counts. So the SLO is measured at every hour of the day, also when no load generator runs. 1 % of 7 days is 1 hour and 40 minutes.
+
+The first row of "Ship Tracker overview" shows the share of the last 7 days and how much of the 1 % is left.
+
+The test report is always the same one, so tracker saves it once. On the map it is the buoy 992769999 in front of Tallinn. Staging gets its own test reports, for the alert only.
+
 ## The alerts
 
 | Alert | Fires when | Look at |
 |---|---|---|
+| ReportsNotAccepted | 5 of the last 16 test reports got no 202 within a second. That is a minute after reports stop | ingest's pods and their log. `publish failed` means that RabbitMQ does not confirm. If AppAddressDown fires too, start there |
+| ReportsNotSaved | More than 100 reports have waited in the queue for 5 minutes | tracker's pods and their log, and PostgreSQL. The reports are safe in RabbitMQ meanwhile |
+| AcceptedReportDropped, from the logs | tracker wrote "dropping invalid report" in the last 5 minutes | That line in tracker's log. ingest checks every report, so it should never happen, and the report is lost |
 | AppAddressDown | The app address has not answered the bastion for 1 minute | Which machine holds the address (`journalctl -u watcher` on the bastion) and whether its Traefik answers |
 | TraefikDown | One machine's Traefik has not answered for 2 minutes | That machine's Traefik pod. The watcher does not move the address there meanwhile |
 | MachineDown | A machine's node_exporter has not answered for 2 minutes | The machine. One that was hard-rebooted is back after about 30 s, so this does not fire for a reboot |
@@ -63,8 +76,6 @@ The watcher has its own copy in `/etc/watcher/discord-webhook` (`bastion/watcher
 | PostgresInstanceDown | Fewer than 2 PostgreSQL instances have answered for 3 minutes | Writes wait meanwhile, and the reports wait in RabbitMQ |
 | BackupLate, BackupNeverRan | The last hourly dump is over 2 hours old, or never reported | `journalctl -u pg-backup` on the bastion (`bastion/backup/README.md`) |
 | BastionServiceDown, BastionServiceFailed | A service on the bastion is not running for 2 minutes, or failed | `systemctl status <service>` on the bastion |
-
-The services' own alerts, for reports that stop and for the SLO, come with their metrics (#24 to #26).
 
 ## Install and update
 

@@ -94,6 +94,8 @@ amtool check-config "$here/alertmanager.yml" > /dev/null
 install -m 644 "$here/alertmanager.yml" /etc/alertmanager/
 loki -config.file="$here/loki.yml" -verify-config > /dev/null 2>&1
 install -m 644 "$here/loki.yml" /etc/loki/
+install -d -m 755 /etc/loki/rules /etc/loki/rules/fake
+install -m 644 "$here/loki-alerts.yml" /etc/loki/rules/fake/alerts.yml
 blackbox_exporter --config.file="$here/blackbox.yml" --config.check > /dev/null 2>&1
 install -m 644 "$here/blackbox.yml" /etc/blackbox_exporter/
 

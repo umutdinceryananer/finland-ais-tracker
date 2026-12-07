@@ -45,6 +45,25 @@ scrape_configs:
       - target_label: __address__
         replacement: 127.0.0.1:9115
 
+  # A test report every 15 s, the whole way that a ship's report goes (blackbox.yml). The SLO is
+  # measured with the ones to production (#36).
+  - job_name: report
+    metrics_path: /probe
+    params:
+      module: [report_accepted]
+    static_configs:
+      - targets: [https://ships.yananer.dev:8443/v1/reports]
+        labels: {namespace: production}
+      - targets: [https://staging.ships.yananer.dev:8443/v1/reports]
+        labels: {namespace: staging}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
   # Each machine's Traefik, asked the way the watcher asks it (bastion/watcher/watcher.py).
   - job_name: traefik_on_machine
     metrics_path: /probe
