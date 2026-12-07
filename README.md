@@ -78,6 +78,8 @@ Everything here reaches the tenant through a pipeline on main, and a merge reque
 - `ci/`, the shared build and deploy that every service's pipeline includes, with an example service (#23)
 - `poc/rabbitmq-reboot-test/`, the test that hard-rebooted a machine while RabbitMQ took messages (#21)
 - `docs/access.md` and `docs/deploy.md`, two of the five process documents: how a member gets in, and how a service is deployed and rolled back
+- `docs/post-mortem.md`: why ingest refused reports for three minutes on 6 December, and what we changed
+- `docs/cost.md`: what the tenant costs, what we use of it, and the right size
 - `scripts/sign-member.sh`, signs a member's certificate for the cluster
 - `WORKLOG.md`, the work log
 - The other three process documents, as the issues add them
