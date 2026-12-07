@@ -97,7 +97,7 @@
   },
   {
    "type": "stat",
-   "title": "SLO: 99 % accepted within 1 s, over 7 days",
+   "title": "SLO: 99.9 % accepted within 1 s, over 7 days",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -133,7 +133,7 @@
        },
        {
         "color": "green",
-        "value": 0.99
+        "value": 0.999
        }
       ]
      }
@@ -167,7 +167,7 @@
    "id": 23,
    "targets": [
     {
-     "expr": "1 - (1 - avg_over_time(probe_success{job=\"report\", namespace=\"production\"}[7d])) / (1 - 0.99)",
+     "expr": "1 - (1 - avg_over_time(probe_success{job=\"report\", namespace=\"production\"}[7d])) / (1 - 0.999)",
      "legendFormat": "",
      "refId": "A",
      "datasource": {
@@ -209,7 +209,7 @@
      ]
     }
    },
-   "description": "The SLO allows 1 % of the test reports to fail. 100 % means that none has failed in 7 days, 0 % that the SLO is used up"
+   "description": "The SLO allows 0.1 % of the test reports to fail, 10 minutes in 7 days. 100 % means that none has failed in 7 days, 0 % that the SLO is used up"
   },
   {
    "type": "timeseries",

@@ -49,11 +49,11 @@ The watcher has its own copy in `/etc/watcher/discord-webhook` (`bastion/watcher
 
 ## The SLO
 
-**99 % of the test reports are accepted within 1 second, over 7 days.**
+**99.9 % of the test reports are accepted within 1 second, over 7 days.**
 
-The bastion sends a test report to production every 15 s (`prometheus.yml`, job `report`). It goes the whole way of a ship's report: the app address, Traefik, ingest and RabbitMQ. Only a 202 within a second counts. So the SLO is measured at every hour of the day, also when no load generator runs. 1 % of 7 days is 1 hour and 40 minutes.
+The bastion sends a test report to production every 15 s (`prometheus.yml`, job `report`). It goes the whole way of a ship's report: the app address, Traefik, ingest and RabbitMQ. Only a 202 within a second counts. So the SLO is measured at every hour of the day, also when no load generator runs. The 0.1 % that may fail is 10 minutes in 7 days. A hard reboot of one machine uses up to one of them.
 
-The first row of "Ship Tracker overview" shows the share of the last 7 days and how much of the 1 % is left.
+The first row of "Ship Tracker overview" shows the share of the last 7 days and how much of the 0.1 % is left.
 
 The test report is always the same one, so tracker saves it once. On the map it is the buoy 992769999 in front of Tallinn. Staging gets its own test reports, for the alert only.
 
