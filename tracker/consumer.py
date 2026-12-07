@@ -8,12 +8,15 @@ from pathlib import Path
 import aio_pika
 import asyncpg
 from aio_pika import ExchangeType
+from yarl import URL
 
 from .config import (
     COMMAND_TIMEOUT,
     CONNECT_TIMEOUT,
     EXCHANGE,
+    HEARTBEAT,
     QUEUE,
+    RECONNECT,
     ROUTING_KEY,
     database_url,
     log_level,
@@ -35,7 +38,9 @@ async def connect_queue() -> aio_pika.abc.AbstractRobustConnection:
     Without a timeout a RabbitMQ that takes the connection and then does not answer keeps
     tracker waiting without end. With one, the first connection fails and tracker stops.
     """
-    return await aio_pika.connect_robust(rabbitmq_url(), timeout=CONNECT_TIMEOUT)
+    # In the address, because the library takes the heartbeat only from there.
+    url = URL(rabbitmq_url()).update_query(heartbeat=HEARTBEAT, reconnect_interval=RECONNECT)
+    return await aio_pika.connect_robust(url, timeout=CONNECT_TIMEOUT)
 
 
 async def declare(channel: aio_pika.Channel):

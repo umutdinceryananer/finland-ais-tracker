@@ -12,6 +12,15 @@ ROUTING_KEY = "report"
 CONNECT_TIMEOUT = 10
 COMMAND_TIMEOUT = 10
 
+# A machine that dies does not close its connections, so silence is the only sign. tracker and
+# RabbitMQ send each other a heartbeat, and tracker gives a connection up after
+# (HEARTBEAT + 1) * 3 seconds without one: after 18 s. With the library's 60 it is 183 s, as
+# ingest showed (infra #38). RabbitMQ gives a silent tracker up after 2 to 3 heartbeats, and
+# only then hands the reports that it held to another one. RabbitMQ advises against less than 5.
+HEARTBEAT = 5
+# How long tracker waits before it tries again to connect. The library's default is 5.
+RECONNECT = 1
+
 
 def rabbitmq_url() -> str:
     return os.environ.get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")

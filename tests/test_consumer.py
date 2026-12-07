@@ -7,6 +7,8 @@ import asyncio
 import time
 
 import pytest
+from aio_pika.exceptions import AMQPError
+from pamqp import commands, frame
 
 from tracker import consumer
 
@@ -34,6 +36,39 @@ def test_a_rabbitmq_that_takes_the_connection_and_says_nothing_is_given_up(monke
         return time.monotonic() - started
 
     assert asyncio.run(run()) < 5
+
+
+def test_rabbitmq_is_asked_for_a_short_heartbeat(monkeypatch):
+    """The library ignores a heartbeat that is not in the address, and says nothing."""
+    asked = []
+
+    async def rabbitmq(reader, writer):
+        # Answers only the start of a connection, up to the client's heartbeat.
+        async def receive():
+            head = await reader.readexactly(7)
+            rest = await reader.readexactly(int.from_bytes(head[3:], "big") + 1)
+            return frame.unmarshal(head + rest)[2]
+
+        await reader.readexactly(8)  # the protocol header
+        writer.write(frame.marshal(commands.Connection.Start(server_properties={}), 0))
+        await receive()
+        writer.write(frame.marshal(commands.Connection.Tune(2047, 131072, 60), 0))
+        asked.append((await receive()).heartbeat)
+        writer.close()
+
+    async def run():
+        server = await asyncio.start_server(rabbitmq, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        monkeypatch.setenv("RABBITMQ_URL", f"amqp://guest:guest@127.0.0.1:{port}/production")
+        try:
+            with pytest.raises(AMQPError):
+                await consumer.connect_queue()
+        finally:
+            server.close()
+
+    asyncio.run(run())
+
+    assert asked == [5]
 
 
 def test_tracker_says_it_works_only_while_it_reads_the_queue(tmp_path, monkeypatch):
