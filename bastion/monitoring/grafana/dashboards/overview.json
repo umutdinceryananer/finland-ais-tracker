@@ -15,13 +15,257 @@
  "panels": [
   {
    "type": "row",
-   "title": "The app address, seen from the bastion",
+   "title": "Reports",
    "collapsed": false,
    "gridPos": {
     "h": 1,
     "w": 24,
     "x": 0,
     "y": 0
+   },
+   "id": 20,
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Reports are accepted",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 6,
+    "x": 0,
+    "y": 1
+   },
+   "id": 21,
+   "targets": [
+    {
+     "expr": "probe_success{job=\"report\"}",
+     "legendFormat": "{{namespace}}",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "no",
+         "color": "red"
+        },
+        "1": {
+         "text": "yes",
+         "color": "green"
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "description": "A test report every 15 s from the bastion, the whole way of a ship's report. Only a 202 within a second counts"
+  },
+  {
+   "type": "stat",
+   "title": "SLO: 99.9 % accepted within 1 s, over 7 days",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 6,
+    "x": 6,
+    "y": 1
+   },
+   "id": 22,
+   "targets": [
+    {
+     "expr": "avg_over_time(probe_success{job=\"report\", namespace=\"production\"}[7d])",
+     "legendFormat": "",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 3,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 0.999
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "description": "The share of the test reports to production that got a 202 within a second"
+  },
+  {
+   "type": "stat",
+   "title": "Left of what the SLO allows",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 4,
+    "x": 12,
+    "y": 1
+   },
+   "id": 23,
+   "targets": [
+    {
+     "expr": "1 - (1 - avg_over_time(probe_success{job=\"report\", namespace=\"production\"}[7d])) / (1 - 0.999)",
+     "legendFormat": "",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 1,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1e-06
+       },
+       {
+        "color": "green",
+        "value": 0.25
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    }
+   },
+   "description": "The SLO allows 0.1 % of the test reports to fail, 10 minutes in 7 days. 100 % means that none has failed in 7 days, 0 % that the SLO is used up"
+  },
+  {
+   "type": "timeseries",
+   "title": "How long a test report takes",
+   "datasource": {
+    "type": "prometheus",
+    "uid": "prometheus"
+   },
+   "gridPos": {
+    "h": 6,
+    "w": 8,
+    "x": 16,
+    "y": 1
+   },
+   "id": 24,
+   "targets": [
+    {
+     "expr": "probe_duration_seconds{job=\"report\"}",
+     "legendFormat": "{{namespace}}",
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi"
+    }
+   }
+  },
+  {
+   "type": "row",
+   "title": "The app address, seen from the bastion",
+   "collapsed": false,
+   "gridPos": {
+    "h": 1,
+    "w": 24,
+    "x": 0,
+    "y": 7
    },
    "id": 1,
    "panels": []
@@ -37,7 +281,7 @@
     "h": 6,
     "w": 4,
     "x": 0,
-    "y": 1
+    "y": 8
    },
    "id": 2,
    "targets": [
@@ -106,7 +350,7 @@
     "h": 6,
     "w": 8,
     "x": 4,
-    "y": 1
+    "y": 8
    },
    "id": 3,
    "targets": [
@@ -175,7 +419,7 @@
     "h": 6,
     "w": 12,
     "x": 12,
-    "y": 1
+    "y": 8
    },
    "id": 4,
    "targets": [
@@ -218,7 +462,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 7
+    "y": 14
    },
    "id": 5,
    "panels": []
@@ -234,7 +478,7 @@
     "h": 7,
     "w": 8,
     "x": 0,
-    "y": 8
+    "y": 15
    },
    "id": 6,
    "targets": [
@@ -282,7 +526,7 @@
     "h": 7,
     "w": 8,
     "x": 8,
-    "y": 8
+    "y": 15
    },
    "id": 7,
    "targets": [
@@ -330,7 +574,7 @@
     "h": 7,
     "w": 8,
     "x": 16,
-    "y": 8
+    "y": 15
    },
    "id": 8,
    "targets": [
@@ -375,7 +619,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 15
+    "y": 22
    },
    "id": 9,
    "panels": []
@@ -391,7 +635,7 @@
     "h": 7,
     "w": 4,
     "x": 0,
-    "y": 16
+    "y": 23
    },
    "id": 10,
    "targets": [
@@ -443,7 +687,7 @@
     "h": 7,
     "w": 10,
     "x": 4,
-    "y": 16
+    "y": 23
    },
    "id": 11,
    "targets": [
@@ -489,7 +733,7 @@
     "h": 7,
     "w": 10,
     "x": 14,
-    "y": 16
+    "y": 23
    },
    "id": 12,
    "targets": [
@@ -531,7 +775,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 23
+    "y": 30
    },
    "id": 13,
    "panels": []
@@ -547,7 +791,7 @@
     "h": 7,
     "w": 4,
     "x": 0,
-    "y": 24
+    "y": 31
    },
    "id": 14,
    "targets": [
@@ -604,7 +848,7 @@
     "h": 7,
     "w": 8,
     "x": 4,
-    "y": 24
+    "y": 31
    },
    "id": 15,
    "targets": [
@@ -649,7 +893,7 @@
     "h": 7,
     "w": 4,
     "x": 12,
-    "y": 24
+    "y": 31
    },
    "id": 16,
    "targets": [
@@ -705,7 +949,7 @@
     "h": 7,
     "w": 8,
     "x": 16,
-    "y": 24
+    "y": 31
    },
    "id": 17,
    "targets": [
@@ -748,7 +992,7 @@
     "h": 1,
     "w": 24,
     "x": 0,
-    "y": 31
+    "y": 38
    },
    "id": 18,
    "panels": []
@@ -764,7 +1008,7 @@
     "h": 10,
     "w": 24,
     "x": 0,
-    "y": 32
+    "y": 39
    },
    "id": 19,
    "targets": [

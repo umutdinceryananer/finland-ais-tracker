@@ -14,6 +14,22 @@ modules:
       preferred_ip_protocol: ip4
       ip_protocol_fallback: false
 
+  # A report is accepted: a test report goes the whole way of a ship's report, through the app
+  # address, Traefik, ingest and RabbitMQ, and only a 202 within a second counts (#36). It is always
+  # the same report, so tracker saves it once. The MMSI is one of a buoy (99), not of a ship.
+  report_accepted:
+    prober: http
+    timeout: 1s
+    http:
+      method: POST
+      headers:
+        Content-Type: application/json
+      body: '{"mmsi": 992769999, "source": "live", "time": 1796601600, "lat": 59.5, "lon": 24.75}'
+      valid_status_codes: [202]
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+
   # One machine's Traefik answers: the TLS name ships.yananer.dev and a request without a Host
   # header, which Traefik answers itself with 400, the same check the watcher makes.
   traefik_answers:
