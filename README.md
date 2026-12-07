@@ -134,7 +134,7 @@ curl -i -X POST https://staging.ships.yananer.dev:8443/v1/reports \
   -d '{"mmsi": 230123456, "source": "recording", "time": 1730800000, "lat": 59.95, "lon": 24.9}'
 ```
 
-ingest reads `RABBITMQ_URL` from the Secret `rabbitmq` of its namespace. That is the namespace's own RabbitMQ vhost with its user. A pod is ready as soon as it answers `/healthz`, also while RabbitMQ is away. It then answers 503, and the sender tries again.
+ingest reads `RABBITMQ_URL` from the Secret `rabbitmq` of its namespace. That is the namespace's own RabbitMQ vhost with its user. A pod is ready as soon as it answers `/healthz`, also while RabbitMQ is away. It then answers 503, and the sender tries again. When the machine of the RabbitMQ that ingest is connected to dies, ingest notices it after about 18 s through a heartbeat (`app/broker.py`) and connects to another one.
 
 In the image uvicorn writes no line for each request, because at 50 reports a second that would fill the logs. A report that could not be published is still logged.
 
