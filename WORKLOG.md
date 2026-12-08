@@ -81,4 +81,4 @@
 | 2026-12-05 | Nastya | Reviewed watcher | infra !19 |
 | 2026-12-04 | Nastya | Configured and verified SSH access to the bastion host (193.40.156.144, user ubuntu) | — |
 | 2026-12-04 | Nastya | Prepared ingest code from infra !4 to move into its own repo, with Dockerfile and deploy/ setup | #24 |
-| 2026-12-01 | Nastya | Moved ingest into its own dedicated repository | ingest #9 |
+| 2026-12-08 | Nastya| Metrics in ingest (http_requests_total, http_request_duration_seconds, METRICS_PORT, metrics port) and the ingest dashboard in Grafana | #33|| ingest #9 |
