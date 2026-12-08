@@ -1,0 +1,177 @@
+{
+ "id": null,
+ "uid": "rebased-watch",
+ "title": "watch",
+ "tags": ["rebased"],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "refresh": "30s",
+ "time": {"from": "now-3h", "to": "now"},
+ "templating": {
+  "list": [
+   {
+    "type": "query",
+    "name": "namespace",
+    "label": "namespace",
+    "datasource": {"type": "prometheus", "uid": "prometheus"},
+    "query": {"query": "label_values(http_requests_total, namespace)", "refId": "namespace"},
+    "definition": "label_values(http_requests_total, namespace)",
+    "refresh": 2,
+    "sort": 1,
+    "includeAll": false,
+    "multi": false
+   }
+  ]
+ },
+ "panels": [
+  {
+   "type": "timeseries",
+   "title": "Requests by path and status",
+   "id": 1,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+   "targets": [
+    {
+     "expr": "sum by (path, status) (rate(http_requests_total{app=\"watch\", namespace=\"$namespace\"}[5m]))",
+     "legendFormat": "{{path}} {{status}}",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []}
+  },
+  {
+   "type": "timeseries",
+   "title": "Latency p50 and p95",
+   "id": 2,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+   "targets": [
+    {
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{app=\"watch\", namespace=\"$namespace\"}[5m])))",
+     "legendFormat": "p50",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    },
+    {
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{app=\"watch\", namespace=\"$namespace\"}[5m])))",
+     "legendFormat": "p95",
+     "refId": "B",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}
+  },
+  {
+   "type": "timeseries",
+   "title": "Ships on the map",
+   "id": 3,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 8, "x": 0, "y": 8},
+   "targets": [
+    {
+     "expr": "watch_ships{namespace=\"$namespace\"}",
+     "legendFormat": "{{pod}}",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+  },
+  {
+   "type": "timeseries",
+   "title": "Age of watch's data",
+   "description": "Seconds since watch last read the database. Should stay below about 20. Grows while the database is away. Not based on report times, because a replayed recording runs ahead of the clock",
+   "id": 4,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 8, "x": 8, "y": 8},
+   "targets": [
+    {
+     "expr": "time() - watch_positions_read_timestamp_seconds{namespace=\"$namespace\"}",
+     "legendFormat": "{{pod}}",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {"color": "green", "value": null},
+       {"color": "red", "value": 20}
+      ]
+     }
+    },
+    "overrides": []
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Failed database reads",
+   "id": 5,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 8, "x": 16, "y": 8},
+   "targets": [
+    {
+     "expr": "rate(watch_positions_read_failures_total{namespace=\"$namespace\"}[5m])",
+     "legendFormat": "{{pod}}",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {"defaults": {"unit": "ops"}, "overrides": []}
+  },
+  {
+   "type": "timeseries",
+   "title": "Pod memory",
+   "id": 6,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 8, "x": 0, "y": 16},
+   "targets": [
+    {
+     "expr": "container_memory_working_set_bytes{namespace=\"$namespace\", container=\"watch\"}",
+     "legendFormat": "{{pod}}",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}
+  },
+  {
+   "type": "timeseries",
+   "title": "Pod CPU",
+   "id": 7,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 8, "x": 8, "y": 16},
+   "targets": [
+    {
+     "expr": "rate(container_cpu_usage_seconds_total{namespace=\"$namespace\", container=\"watch\"}[5m])",
+     "legendFormat": "{{pod}}",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {"defaults": {"unit": "short", "custom": {}}, "overrides": []},
+   "description": "CPU cores used"
+  },
+  {
+   "type": "timeseries",
+   "title": "Pod restarts",
+   "id": 8,
+   "datasource": {"type": "prometheus", "uid": "prometheus"},
+   "gridPos": {"h": 8, "w": 8, "x": 16, "y": 16},
+   "targets": [
+    {
+     "expr": "kube_pod_container_status_restarts_total{exported_namespace=\"$namespace\", exported_container=\"watch\"}",
+     "legendFormat": "{{exported_pod}}",
+     "refId": "A",
+     "datasource": {"type": "prometheus", "uid": "prometheus"}
+    }
+   ],
+   "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}
+  }
+ ]
+}
