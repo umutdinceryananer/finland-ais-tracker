@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.broker import PublishError
-from app.main import app, get_publisher
+from app.main import app, get_publisher, metrics
 
 REPORT = {
     "mmsi": 230123456,
@@ -72,3 +72,36 @@ def test_invalid_reports_are_rejected_and_not_published():
 
 def test_healthz():
     assert client_with(FakePublisher()).get("/healthz").json() == {"status": "ok"}
+
+
+def count(status, path="/v1/reports", method="POST"):
+    labels = {"method": method, "path": path, "status": status}
+    return metrics.registry.get_sample_value("http_requests_total", labels) or 0.0
+
+
+def test_requests_are_counted_by_status():
+    before = {s: count(s) for s in ("202", "422", "503")}
+    duration_before = (
+        metrics.registry.get_sample_value(
+            "http_request_duration_seconds_count", {"method": "POST", "path": "/v1/reports"}
+        )
+        or 0.0
+    )
+
+    assert client_with(FakePublisher()).post("/v1/reports", json=REPORT).status_code == 202
+    assert client_with(FakePublisher()).post("/v1/reports", json={**REPORT, "lat": 95}).status_code == 422
+    assert client_with(FakePublisher(fail=True)).post("/v1/reports", json=REPORT).status_code == 503
+
+    assert count("202") == before["202"] + 1
+    assert count("422") == before["422"] + 1
+    assert count("503") == before["503"] + 1
+    duration_after = metrics.registry.get_sample_value(
+        "http_request_duration_seconds_count", {"method": "POST", "path": "/v1/reports"}
+    )
+    assert duration_after == duration_before + 3
+
+
+def test_healthz_is_not_counted():
+    before = count("200", path="/healthz", method="GET")
+    client_with(FakePublisher()).get("/healthz")
+    assert count("200", path="/healthz", method="GET") == before == 0.0

@@ -1,8 +1,7 @@
 -r requirements.txt
 pytest==8.4.2
 httpx==0.29.0
-
-# What these two bring with them.
+prometheus_client==0.26.0
 certifi==2026.11.20
 httpcore==1.0.9
 iniconfig==2.3.1
