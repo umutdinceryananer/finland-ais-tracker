@@ -82,3 +82,4 @@
 | 2026-12-04 | Nastya | Configured and verified SSH access to the bastion host (193.40.156.144, user ubuntu) | — |
 | 2026-12-04 | Nastya | Prepared ingest code from infra !4 to move into its own repo, with Dockerfile and deploy/ setup | #24 |
 | 2026-12-01 | Nastya | Moved ingest into its own dedicated repository | ingest #9 |
+| 2026-12-09 | Nikolai | Went over the watch dashboard with the Claude agent: the namespace list now comes from watch_ships, so staging and production are both listed, and the worklog line is corrected. The dashboard is not installed yet, because !39 is not merged, so the other charts are still to be checked | #35, !39 |
