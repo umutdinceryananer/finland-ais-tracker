@@ -9,6 +9,7 @@ from aio_pika import DeliveryMode, Message
 
 from tracker.config import database_url, rabbitmq_url
 from tracker.consumer import declare, handle_message
+from tracker.metrics import Metrics
 from tracker.store import InvalidReport, migrate, parse_report
 
 SAMPLE = {
@@ -70,17 +71,26 @@ def test_speed_and_course_use_the_same_ranges_as_ingest():
 def test_invalid_message_is_not_retried():
     message = FakeMessage(b"not json")
 
-    asyncio.run(handle_message(BrokenPool(), message))
+    asyncio.run(handle_message(BrokenPool(), message, Metrics()))
 
     assert message.acked
     assert message.requeued is None
+
+
+def test_an_unreadable_report_counts_as_invalid():
+    message = FakeMessage(b"not json")
+    metrics = Metrics()
+
+    asyncio.run(handle_message(BrokenPool(), message, metrics))
+
+    assert metrics.registry.get_sample_value("tracker_reports_total", {"result": "invalid"}) == 1
 
 
 def test_database_failure_is_not_acknowledged(monkeypatch):
     monkeypatch.setenv("RETRY_SECONDS", "0")
     message = FakeMessage(json.dumps(SAMPLE).encode())
 
-    asyncio.run(handle_message(BrokenPool(), message))
+    asyncio.run(handle_message(BrokenPool(), message, Metrics()))
 
     assert not message.acked
     assert message.requeued is True
@@ -130,7 +140,7 @@ async def _publish_and_handle(pool, reports):
         for _ in reports:
             incoming = await queue.get(timeout=5)
             assert incoming is not None
-            await handle_message(pool, incoming)
+            await handle_message(pool, incoming, Metrics())
     finally:
         await connection.close()
 

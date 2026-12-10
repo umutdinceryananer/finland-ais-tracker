@@ -18,6 +18,7 @@ from tracker import config
 from tracker import migrate as migrate_command
 from tracker.config import database_url
 from tracker.consumer import handle_message
+from tracker.metrics import Metrics
 from tracker.store import MIGRATIONS, migrate
 
 ALL_MIGRATIONS = sorted(path.name for path in MIGRATIONS.glob("*.sql"))
@@ -80,8 +81,9 @@ async def _saved(reports: list[dict]) -> tuple[list[FakeMessage], int, int | Non
             await conn.execute("DELETE FROM positions WHERE mmsi = $1", mmsi)
             await conn.execute("DELETE FROM ship_counts WHERE mmsi = $1", mmsi)
         messages = [FakeMessage(report) for report in reports]
+        metrics = Metrics()
         for message in messages:
-            await handle_message(pool, message)
+            await handle_message(pool, message, metrics)
         async with pool.acquire() as conn:
             positions = await conn.fetchval("SELECT count(*) FROM positions WHERE mmsi = $1", mmsi)
             counted = await conn.fetchval("SELECT reports FROM ship_counts WHERE mmsi = $1", mmsi)

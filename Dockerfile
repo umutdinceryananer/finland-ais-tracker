@@ -6,7 +6,8 @@ FROM python:3.13-slim
 # not.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    MIGRATE_ON_START=0
+    MIGRATE_ON_START=0 \
+    METRICS_PORT=9090
 
 # Not root: the pod runs as this user (deploy/base/deployment.yaml).
 RUN useradd --uid 10001 --no-create-home app
