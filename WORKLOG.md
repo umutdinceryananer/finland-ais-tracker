@@ -82,3 +82,4 @@
 | 2026-12-04 | Nastya | Configured and verified SSH access to the bastion host (193.40.156.144, user ubuntu) | — |
 | 2026-12-04 | Nastya | Prepared ingest code from infra !4 to move into its own repo, with Dockerfile and deploy/ setup | #24 |
 | 2026-12-01 | Nastya | Moved ingest into its own dedicated repository | ingest #9 |
+| 2026-12-10 | Barış | Added tracker's metrics, its dashboard and a liveness check that restarts a tracker that hangs | #34 |
