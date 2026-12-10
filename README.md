@@ -101,6 +101,7 @@ Both answers are 1.
 | `RETRY_SECONDS` | `1` |
 | `LOG_LEVEL` | `INFO` |
 | `MIGRATE_ON_START` | `1` |
+| `METRICS_PORT` | `0`, which is off. The image sets `9090` |
 
 With `MIGRATE_ON_START=0` tracker does not apply the migrations when it starts. The image sets that, because in the cluster a Job applies them.
 
@@ -108,13 +109,26 @@ The queue is the one ingest declares: exchange `ais.reports` (direct, durable), 
 
 A query or a new connection gives up after 10 seconds. The message then goes back on the queue. `saved` and `duplicate` are written at DEBUG, so the usual log stays quiet at 50 reports a second.
 
+## Metrics
+
+tracker counts what happens to each report, for Prometheus (infra #34). The dashboard is infra `bastion/monitoring/grafana/dashboards/tracker.json`.
+
+| Metric | What it is |
+|---|---|
+| `tracker_reports_total` | Reports taken off the queue. The label `result` is `saved` (a new report), `duplicate` (it was already there, so it was not counted twice), `invalid` (it could not be read and was dropped) or `requeued` (the database write failed, and the report went back on the queue) |
+| `tracker_save_duration_seconds` | How long saving one report took, a failed save too |
+
+On a laptop the metrics stay off. To look: `METRICS_PORT=9099 python -m tracker`, then http://localhost:9099/metrics. On Windows: `$env:METRICS_PORT="9099"; python -m tracker`.
+
+The image sets `METRICS_PORT=9090`. The pod publishes that port under the name `metrics`, which is what the agent in the cluster reads. Nothing outside the cluster can.
+
 ## Tests
 
 ```
 pytest
 ```
 
-Without the containers of `docker compose up -d --wait`, the tests that need them are skipped. The others check that a bad message is dropped and that a database failure is not acknowledged.
+Without the containers of `docker compose up -d --wait`, the tests that need them are skipped. The others check that a bad message is dropped, that it counts as invalid, and that a database failure is not acknowledged.
 
 | Tests | Need | Check |
 |---|---|---|
@@ -129,7 +143,7 @@ tracker is built and deployed by the shared pipeline of [infra `ci/`](https://gi
 
 tracker reads `RABBITMQ_URL` and `DATABASE_URL` from the Secrets `rabbitmq` and `postgres-tracker` of its namespace. It writes through the address of the primary, as the role that owns the database. One pod opens at most 5 connections. The database allows 50 in all, for tracker and watch together.
 
-tracker answers no requests, so it has no Service, and Kubernetes has nothing to ask it. Instead tracker writes a file, `READY_FILE`, once it reads the queue, and Kubernetes looks for that file. A new pod counts after the file has been there for 15 seconds. One that cannot reach RabbitMQ or PostgreSQL gives up after 10 seconds and stops. Such a pod, or one that stops right after its start, as with a wrong password, never gets that far, and the deploy puts the version before back.
+tracker answers no requests, so it has no Service, and Kubernetes has nothing to ask it. Instead tracker writes a file, `READY_FILE`, once it reads the queue, and touches it every 10 seconds. Kubernetes looks for that file. A new pod counts after the file has been there for 15 seconds. One that hangs stops touching the file, and Kubernetes restarts it once the file is older than a minute. One that cannot reach RabbitMQ or PostgreSQL gives up after 10 seconds and stops. Such a pod, or one that stops right after its start, as with a wrong password, never gets that far, and the deploy puts the version before back.
 
 ### Migrations
 
