@@ -198,9 +198,13 @@ async def test_the_page(client):
     assert answer.status_code == 200
     assert answer.headers["content-type"].startswith("text/html")
     assert answer.headers["cache-control"] == "no-cache"
-    assert "/v1/positions" in answer.text
+    assert "/static/map.js" in answer.text
 
     assert (await client.get("/static/index.html")).status_code == 200
+    script = await client.get("/static/map.js")
+    assert script.status_code == 200
+    assert "/v1/positions" in script.text
+    assert (await client.get("/static/map.css")).status_code == 200
     assert (await client.get("/static/no-such-file.js")).status_code == 404
 
 

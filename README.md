@@ -201,6 +201,13 @@ A line of a request has `request_id`, `method`, `path`, `route`, `status` and `d
 
 ## The map page
 
-`watch/static/index.html` is a stand-in until the map is written. It asks `/v1/positions` every 2 seconds and lists the 20 newest reports, which shows that reports arrive all the way. The map replaces this file. More files of the page go next to it in `watch/static/` and are served under `/static/`. Work on it with the made-up ships of `WATCH_DEMO=1`.
+`GET /` is a map of the Baltic Sea with every ship of `/v1/positions` as a dot. It is plain HTML and JavaScript with no build step: `watch/static/index.html`, with its script `map.js` and its style `map.css` next to it, served under `/static/`. Work on it with the made-up ships of `WATCH_DEMO=1`.
 
-Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
+- Every 2 seconds the page asks `/v1/positions`. A ship that is already on the map moves; the dots are drawn on a canvas, which keeps a recording of 750 ships smooth. On the first answer with ships the map moves to where they are. Before that it shows the Gulf of Finland.
+- A hover over a ship shows its MMSI, speed, course and the time of its report. Ships whose report is more than 10 minutes older than the newest report in the answer are grey. Times are compared with the newest report and never with the browser's clock, because a replayed recording runs ahead of it.
+- A click on a ship asks `/v1/ships/<mmsi>/track` and draws its last hour as a line, which then grows with the ship's new reports. A click on another ship replaces the line.
+- When `read_at` stands still for 10 seconds, or a request fails or takes longer than 5 seconds, the line at the top turns red and says so, and the ships stay where they were last seen. This is what the demo shows while the database fails over.
+
+**Leaflet** 1.9.4 comes from [unpkg](https://unpkg.com/leaflet@1.9.4/dist/), with the version in the address and its hash in `integrity`, so the browser loads only that exact file. To change the version, change both. **The map tiles** come from [OpenStreetMap](https://www.openstreetmap.org/copyright) (`tile.openstreetmap.org`), which asks to be named on the map. The page names it and the source of the reports in the corner of the map.
+
+Source of the reports: Fintraffic / digitraffic.fi, license CC 4.0 BY
