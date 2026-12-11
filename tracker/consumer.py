@@ -42,6 +42,8 @@ async def connect_queue() -> aio_pika.abc.AbstractRobustConnection:
 
     Without a timeout a RabbitMQ that takes the connection and then does not answer keeps
     tracker waiting without end. With one, the first connection fails and tracker stops.
+    That needs Python 3.11 or newer, where TimeoutError is an OSError, because aio_pika stops
+    only on errors that it knows and tries again after any other. The image has 3.13.
     """
     # In the address, because the library takes the heartbeat only from there.
     url = URL(rabbitmq_url()).update_query(heartbeat=HEARTBEAT, reconnect_interval=RECONNECT)
