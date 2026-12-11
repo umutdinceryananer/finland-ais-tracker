@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import logging
+import re
 import signal
 import time
 from pathlib import Path
@@ -35,6 +36,19 @@ from .metrics import Metrics
 from .store import InvalidReport, migrate, parse_report, save_report
 
 log = logging.getLogger("tracker")
+
+# ingest puts the sender's X-Request-Id into the message, and tracker logs it with the report, so
+# that one report can be followed through both in Loki (infra #37). Checked again here, because
+# anybody who may publish to the queue could put a message there.
+REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
+
+
+def request_id(message: aio_pika.IncomingMessage) -> str | None:
+    """The sender's id, or None when the message has none, or none that may go into the log."""
+    value = (getattr(message, "headers", None) or {}).get("x-request-id")
+    if isinstance(value, bytes):
+        value = value.decode("utf-8", "replace")
+    return value if isinstance(value, str) and REQUEST_ID.fullmatch(value) else None
 
 
 async def connect_queue() -> aio_pika.abc.AbstractRobustConnection:
@@ -81,6 +95,8 @@ async def handle_message(
         metrics.save_duration.observe(time.perf_counter() - started)
         metrics.reports.labels(result="requeued").inc()
         log.warning("database write failed, the message goes back on the queue: %r", exc)
+        if rid := request_id(message):
+            log.warning("request %s: report %s:%s goes back on the queue", rid, report["mmsi"], report["time"])
         await asyncio.sleep(retry_seconds())
         await message.nack(requeue=True)
         return
@@ -90,6 +106,14 @@ async def handle_message(
     # and does not increment the counter.
     metrics.reports.labels(result="saved" if inserted else "duplicate").inc()
     await message.ack()
+    if rid := request_id(message):
+        log.info(
+            "request %s: report %s:%s %s",
+            rid,
+            report["mmsi"],
+            report["time"],
+            "saved" if inserted else "was there already, not saved again",
+        )
     if inserted:
         log.debug("saved mmsi=%s time=%s", report["mmsi"], report["time"])
     else:

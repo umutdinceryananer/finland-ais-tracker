@@ -107,7 +107,7 @@ With `MIGRATE_ON_START=0` tracker does not apply the migrations when it starts. 
 
 The queue is the one ingest declares: exchange `ais.reports` (direct, durable), routing key `report`, quorum queue `ais.reports`, persistent JSON. `message_id` may be `<mmsi>:<time>`. That id leaves the position out, so tracker does not use it as the key.
 
-A query or a new connection gives up after 10 seconds. The message then goes back on the queue. `saved` and `duplicate` are written at DEBUG, so the usual log stays quiet at 50 reports a second.
+A query or a new connection gives up after 10 seconds. The message then goes back on the queue. `saved` and `duplicate` are written at DEBUG, so the usual log stays quiet at 50 reports a second. A report that the sender gave an id, with the header `X-Request-Id` to ingest, gets an INFO line with that id when it is saved, and also when it was there already (infra #37). ingest's README says how to follow one report through both.
 
 ## Metrics
 
