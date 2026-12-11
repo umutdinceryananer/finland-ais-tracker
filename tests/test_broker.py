@@ -62,3 +62,18 @@ def test_a_cancelled_request_stays_cancelled():
 
     with pytest.raises(asyncio.CancelledError):
         publish_through(Exchange())
+
+
+def test_the_request_id_goes_into_the_message():
+    headers = []
+
+    class Exchange:
+        async def publish(self, message, **kwargs):
+            headers.append(message.headers)
+
+    publisher = Publisher("amqp://guest:guest@localhost/")
+    publisher._exchange = Exchange()  # as if it were connected
+    asyncio.run(publisher.publish(b"{}", "230123456:1730800000", request_id="demo-1"))
+    asyncio.run(publisher.publish(b"{}", "230123456:1730800001"))
+
+    assert headers == [{"x-request-id": "demo-1"}, {}]
