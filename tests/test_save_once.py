@@ -8,7 +8,7 @@ import pytest
 from aio_pika import DeliveryMode, Message
 
 from tracker.config import database_url, rabbitmq_url
-from tracker.consumer import declare, handle_message
+from tracker.consumer import declare, handle_message, request_id
 from tracker.metrics import Metrics
 from tracker.store import InvalidReport, migrate, parse_report
 
@@ -74,6 +74,20 @@ def test_speed_and_course_use_the_same_ranges_as_ingest():
         parse_report(too_fast)
     with pytest.raises(InvalidReport):
         parse_report(bad_course)
+
+
+class Headers:
+    def __init__(self, headers):
+        self.headers = headers
+
+
+def test_the_request_id_is_read_only_when_it_may_go_into_the_log():
+    assert request_id(Headers({"x-request-id": "demo-1"})) == "demo-1"
+    assert request_id(Headers({"x-request-id": b"demo-1"})) == "demo-1"
+    for bad in ("demo 1", "demo-1\nforged line", "x" * 65, 7, None):
+        assert request_id(Headers({"x-request-id": bad})) is None
+    assert request_id(Headers({})) is None
+    assert request_id(Headers(None)) is None
 
 
 def test_invalid_message_is_not_retried():

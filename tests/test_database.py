@@ -7,6 +7,7 @@ a laptop.
 
 import asyncio
 import json
+import logging
 import os
 import time
 import uuid
@@ -27,8 +28,9 @@ TABLES = ["positions", "schema_migrations", "ship_counts"]
 
 
 class FakeMessage:
-    def __init__(self, report: dict):
+    def __init__(self, report: dict, headers: dict | None = None):
         self.body = json.dumps(report).encode()
+        self.headers = headers or {}
         self.acked = False
         self.requeued = None
 
@@ -172,6 +174,31 @@ def test_the_source_is_saved_and_the_version_before_still_saves_without_it():
         return [row["source"] for row in rows]
 
     assert asyncio.run(run()) == ["live", None]
+
+
+@needs_postgres
+def test_a_report_with_a_request_id_is_logged_with_it(caplog):
+    report = {"mmsi": 230123465, "time": 1730800004, "lat": 59.95, "lon": 24.9}
+
+    async def run():
+        pool = await asyncpg.create_pool(database_url(), min_size=1, max_size=2)
+        try:
+            async with pool.acquire() as conn:
+                await migrate(conn)
+                await conn.execute("DELETE FROM positions WHERE mmsi = $1", report["mmsi"])
+                await conn.execute("DELETE FROM ship_counts WHERE mmsi = $1", report["mmsi"])
+            for _ in range(2):  # the second time, as a copy that comes again
+                await handle_message(pool, FakeMessage(report, {"x-request-id": "demo-1"}), Metrics())
+        finally:
+            await pool.close()
+
+    with caplog.at_level(logging.INFO, logger="tracker"):
+        asyncio.run(run())
+
+    assert [r.getMessage() for r in caplog.records if "demo-1" in r.getMessage()] == [
+        "request demo-1: report 230123465:1730800004 saved",
+        "request demo-1: report 230123465:1730800004 was there already, not saved again",
+    ]
 
 
 @pytest.fixture
