@@ -1,6 +1,6 @@
 # iti8801-rebased-tracker
 
-The service of the Ship Tracker that reads reports from the queue, saves each one once and finds events.
+The service of the Ship Tracker that reads reports from the queue and saves each one once.
 
 The Ship Tracker is the ITI8801 Cloud Architectures and DevOps team project of team rebased, Nikolai Kester, Anastassija Rõžko, Barış Can Ünal and Umut Dinçer Yananer.
 
@@ -8,7 +8,7 @@ The Ship Tracker is the ITI8801 Cloud Architectures and DevOps team project of t
 
 Large ships carry a radio that keeps sending their ID, position and speed. This system is called AIS. Coast stations pick up these messages, and Finland publishes them for free through [Digitraffic](https://digitraffic.fi/en/marine-traffic).
 
-The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. It also marks two events, a ship that goes silent for a long time and a ship that moves slowly inside a watch area.
+The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. For now the reports come from a recording. The live feed, and marks for ships that go silent or move slowly inside a watch area, are planned but not built yet.
 
 The app itself stays small. The course points come from keeping it running under load, through deploys, and while its machines are hard-rebooted.
 
@@ -24,9 +24,9 @@ A report comes in through the app address and Traefik. `ingest` puts it on Rabbi
 |---|---|
 | [infra](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra) | Terraform, cluster setup, the work log, the process documents, milestones and issues |
 | [ingest](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-ingest) | The public write API |
-| [tracker](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-tracker) | Saves each report once and finds events |
-| [watch](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-watch) | Map page, read API and watch areas |
-| [loadgen](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-loadgen) | Load generator and live bridge |
+| [tracker](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-tracker) | Saves each report once |
+| [watch](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-watch) | Map page and read API |
+| [loadgen](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-loadgen) | Load generator |
 
 Each service has its own pipeline and deployment, and is changed and deployed on its own.
 
@@ -101,6 +101,7 @@ Both answers are 1.
 | `RETRY_SECONDS` | `1` |
 | `LOG_LEVEL` | `INFO` |
 | `MIGRATE_ON_START` | `1` |
+| `METRICS_PORT` | `0`, which is off. The image sets `9090` |
 
 With `MIGRATE_ON_START=0` tracker does not apply the migrations when it starts. The image sets that, because in the cluster a Job applies them.
 
@@ -108,13 +109,26 @@ The queue is the one ingest declares: exchange `ais.reports` (direct, durable), 
 
 A query or a new connection gives up after 10 seconds. The message then goes back on the queue. `saved` and `duplicate` are written at DEBUG, so the usual log stays quiet at 50 reports a second.
 
+## Metrics
+
+tracker counts what happens to each report, for Prometheus (infra #34). The dashboard is infra `bastion/monitoring/grafana/dashboards/tracker.json`.
+
+| Metric | What it is |
+|---|---|
+| `tracker_reports_total` | Reports taken off the queue. The label `result` is `saved` (a new report), `duplicate` (it was already there, so it was not counted twice), `invalid` (it could not be read and was dropped) or `requeued` (the database write failed, and the report went back on the queue) |
+| `tracker_save_duration_seconds` | How long saving one report took, a failed save too |
+
+On a laptop the metrics stay off. To look: `METRICS_PORT=9099 python -m tracker`, then http://localhost:9099/metrics. On Windows: `$env:METRICS_PORT="9099"; python -m tracker`.
+
+The image sets `METRICS_PORT=9090`. The pod publishes that port under the name `metrics`, which is what the agent in the cluster reads. Nothing outside the cluster can.
+
 ## Tests
 
 ```
 pytest
 ```
 
-Without the containers of `docker compose up -d --wait`, the tests that need them are skipped. The others check that a bad message is dropped and that a database failure is not acknowledged.
+Without the containers of `docker compose up -d --wait`, the tests that need them are skipped. The others check that a bad message is dropped, that it counts as invalid, and that a database failure is not acknowledged.
 
 | Tests | Need | Check |
 |---|---|---|
@@ -129,7 +143,7 @@ tracker is built and deployed by the shared pipeline of [infra `ci/`](https://gi
 
 tracker reads `RABBITMQ_URL` and `DATABASE_URL` from the Secrets `rabbitmq` and `postgres-tracker` of its namespace. It writes through the address of the primary, as the role that owns the database. One pod opens at most 5 connections. The database allows 50 in all, for tracker and watch together.
 
-tracker answers no requests, so it has no Service, and Kubernetes has nothing to ask it. Instead tracker writes a file, `READY_FILE`, once it reads the queue, and Kubernetes looks for that file. A new pod counts after the file has been there for 15 seconds. One that cannot reach RabbitMQ or PostgreSQL gives up after 10 seconds and stops. Such a pod, or one that stops right after its start, as with a wrong password, never gets that far, and the deploy puts the version before back.
+tracker answers no requests, so it has no Service, and Kubernetes has nothing to ask it. Instead tracker writes a file, `READY_FILE`, once it reads the queue, and touches it every 10 seconds. Kubernetes looks for that file. A new pod counts after the file has been there for 15 seconds. One that hangs stops touching the file, and Kubernetes restarts it once the file is older than a minute. One that cannot reach RabbitMQ or PostgreSQL gives up after 10 seconds and stops. Such a pod, or one that stops right after its start, as with a wrong password, never gets that far, and the deploy puts the version before back.
 
 ### Migrations
 

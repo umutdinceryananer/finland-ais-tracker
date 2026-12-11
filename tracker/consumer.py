@@ -1,8 +1,10 @@
 """Reads `ais.reports` and acknowledges a message only after the commit."""
 
 import asyncio
+import contextlib
 import logging
 import signal
+import time
 from pathlib import Path
 
 import aio_pika
@@ -21,6 +23,7 @@ from .config import (
     ROUTING_KEY,
     database_url,
     log_level,
+    metrics_port,
     migrate_on_start,
     pool_size,
     prefetch,
@@ -28,6 +31,7 @@ from .config import (
     ready_file,
     retry_seconds,
 )
+from .metrics import Metrics
 from .store import InvalidReport, migrate, parse_report, save_report
 
 log = logging.getLogger("tracker")
@@ -58,30 +62,49 @@ async def declare(channel: aio_pika.Channel):
     return exchange, queue
 
 
-async def handle_message(pool: asyncpg.Pool, message: aio_pika.IncomingMessage) -> None:
+async def handle_message(
+    pool: asyncpg.Pool, message: aio_pika.IncomingMessage, metrics: Metrics
+) -> None:
     try:
         report = parse_report(message.body)
     except InvalidReport as exc:
         log.warning("dropping invalid report: %s", exc)
+        metrics.reports.labels(result="invalid").inc()
         await message.ack()
         return
 
+    started = time.perf_counter()
     try:
         async with pool.acquire() as conn:
             inserted = await save_report(conn, report)
     except Exception as exc:
+        metrics.save_duration.observe(time.perf_counter() - started)
+        metrics.reports.labels(result="requeued").inc()
         log.warning("database write failed, the message goes back on the queue: %r", exc)
         await asyncio.sleep(retry_seconds())
         await message.nack(requeue=True)
         return
 
+    metrics.save_duration.observe(time.perf_counter() - started)
     # The transaction has committed. A second delivery hits the primary key
     # and does not increment the counter.
+    metrics.reports.labels(result="saved" if inserted else "duplicate").inc()
     await message.ack()
     if inserted:
         log.debug("saved mmsi=%s time=%s", report["mmsi"], report["time"])
     else:
         log.debug("duplicate mmsi=%s time=%s", report["mmsi"], report["time"])
+
+
+async def keep_fresh(path: Path) -> None:
+    """Touches the ready file every 10 s. A tracker that hangs stops doing it.
+
+    The liveness probe restarts a pod whose file is older than a minute
+    (deploy/base/deployment.yaml).
+    """
+    while True:
+        await asyncio.sleep(10)
+        path.touch()
 
 
 async def _wait_for_stop() -> None:
@@ -106,11 +129,18 @@ async def main() -> None:
         level=log_level(),
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    metrics = Metrics()
+    port = metrics_port()
+    if port:
+        # 0.0.0.0, so the agent can read this port on the pod. On a laptop, localhost reaches it.
+        metrics.serve("0.0.0.0", port)
+        log.info("serving metrics on port %s", port)
     ready_path = ready_file()
     ready = Path(ready_path) if ready_path else None
     if ready is not None:
         # Left by a run before this one in the same pod, it would say that this one works.
         ready.unlink(missing_ok=True)
+    fresh = None
     pool = None
     connection = None
     try:
@@ -137,14 +167,19 @@ async def main() -> None:
         _, queue = await declare(channel)
 
         async def on_message(message: aio_pika.IncomingMessage) -> None:
-            await handle_message(pool, message)
+            await handle_message(pool, message, metrics)
 
         await queue.consume(on_message)
         log.info("reading queue %s", queue.name)
         if ready is not None:
             ready.touch()
+            fresh = asyncio.create_task(keep_fresh(ready))
         await _wait_for_stop()
     finally:
+        if fresh is not None:
+            fresh.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await fresh
         if ready is not None:
             ready.unlink(missing_ok=True)
         if connection is not None:

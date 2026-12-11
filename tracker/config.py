@@ -72,6 +72,14 @@ def migrate_on_start() -> bool:
     return os.environ.get("MIGRATE_ON_START", "1") != "0"
 
 
+def metrics_port() -> int:
+    """The port that serves /metrics, for the agent in the cluster.
+
+    0 is off, which is the default on a laptop. The image sets 9090.
+    """
+    return int(os.environ.get("METRICS_PORT", "0"))
+
+
 def ready_file() -> str | None:
     """The file that tracker writes once it reads the queue, and removes when it stops.
 
