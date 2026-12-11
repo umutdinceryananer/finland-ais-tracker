@@ -71,7 +71,7 @@ class Publisher:
             log.info("connected to RabbitMQ, queue %s", self._queue_name)
             return exchange
 
-    async def publish(self, body: bytes, message_id: str) -> None:
+    async def publish(self, body: bytes, message_id: str, request_id: str | None = None) -> None:
         try:
             exchange = await self._ensure()
             message = Message(
@@ -79,6 +79,8 @@ class Publisher:
                 content_type="application/json",
                 delivery_mode=DeliveryMode.PERSISTENT,
                 message_id=message_id,
+                # tracker logs the sender's id when it saves the report (infra #37).
+                headers={"x-request-id": request_id} if request_id else None,
             )
             # With confirms on, this returns only after the broker acks.
             # mandatory=True turns an unroutable message into an error.

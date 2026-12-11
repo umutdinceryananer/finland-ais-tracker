@@ -114,6 +114,18 @@ Other fields are ignored.
 - `GET /healthz` answers `200` when the process is up. It does not check RabbitMQ.
 - `GET /docs` is the interactive API page.
 
+## Follow one report by its id
+
+A report sent with the header `X-Request-Id` gets one log line in ingest and one in tracker, both with that id (infra #37). Other reports get no line, because at 50 a second that would fill the logs. The id may have letters, digits, `-` and `_`, at most 64 of them. Any other id is answered with `400`. ingest sends the id back in the same header.
+
+```
+curl -i -H 'X-Request-Id: demo-1' -H 'Content-Type: application/json' \
+  -d '{"mmsi": 230999999, "time": 1800000000, "lat": 59.44, "lon": 24.75, "source": "live"}' \
+  https://ships.yananer.dev:8443/v1/reports
+```
+
+Then in Grafana, Explore, Loki: `{namespace="production"} |= "demo-1"` shows the line of ingest, `request demo-1: report 230999999:1800000000 accepted`, and the line of tracker, `request demo-1: report 230999999:1800000000 saved`. Sent a second time, tracker says that the report was there already and was not saved again. watch shows the position at https://ships.yananer.dev:8443/v1/ships/230999999/track.
+
 ## Tests
 
 ```
