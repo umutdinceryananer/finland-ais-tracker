@@ -114,6 +114,17 @@ Other fields are ignored.
 - `GET /healthz` answers `200` when the process is up. It does not check RabbitMQ.
 - `GET /docs` is the interactive API page.
 
+## Metrics
+
+With `METRICS_PORT` set (the image sets `9090`), Prometheus metrics are served at `/metrics` on that port. Traefik does not pass this port on. The agent in the cluster reads the container port named `metrics`.
+
+| Metric | Labels | Meaning |
+|---|---|---|
+| `http_requests_total` | `method`, `path`, `status` | Requests answered. `path` is the route (`/v1/reports`), and `/healthz` is not counted |
+| `http_request_duration_seconds` | `method`, `path` | Time from a request's arrival to the end of its answer |
+
+The two names and labels are the same as in watch, so one dashboard shows both. The dashboard of ingest is `bastion/monitoring/grafana/dashboards/ingest.json` in the infra repo.
+
 ## Follow one report by its id
 
 A report sent with the header `X-Request-Id` gets one log line in ingest and one in tracker, both with that id (infra #37). Other reports get no line, because at 50 a second that would fill the logs. The id may have letters, digits, `-` and `_`, at most 64 of them. Any other id is answered with `400`. ingest sends the id back in the same header.

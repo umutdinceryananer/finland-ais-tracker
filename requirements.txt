@@ -1,10 +1,11 @@
-# Every version is fixed, also of what these three bring with them, so that the image of a
+# Every version is fixed, also of what these four bring with them, so that the image of a
 # commit is the same whenever it is built.
 fastapi==0.165.1
 uvicorn==0.55.0
 aio-pika==9.6.2
+prometheus_client==0.26.0
 
-# What the three above bring with them.
+# What the four above bring with them.
 aiormq==6.9.4
 annotated-doc==0.0.7
 annotated-types==0.8.0

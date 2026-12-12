@@ -1,12 +1,16 @@
 import logging
 import os
+import time
 import re
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 
 from .broker import PublishError, Publisher
+from .metrics import Metrics
 from .models import Accepted, Report
+
+metrics = Metrics()
 
 # A report that comes with the header X-Request-Id gets a log line with that id, and the id goes
 # on with the report to tracker, which logs it too. So one report can be followed through both
@@ -20,6 +24,10 @@ REQUEST_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Without METRICS_PORT nothing is served, which is right for a laptop.
+    port = os.environ.get("METRICS_PORT")
+    if port:
+        metrics.serve("0.0.0.0", int(port))
     app.state.publisher = Publisher(
         url=os.environ.get("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/"),
         confirm_timeout=float(os.environ.get("CONFIRM_TIMEOUT_SECONDS", "5")),
@@ -29,6 +37,18 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Ship Tracker ingest", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def observe(request: Request, call_next):
+    started = time.perf_counter()
+    response = await call_next(request)
+    route = request.scope.get("route")
+    # Kubernetes asks /healthz all the time, so it is not counted.
+    if route is not None and route.path != "/healthz":
+        metrics.requests.labels(request.method, route.path, str(response.status_code)).inc()
+        metrics.duration.labels(request.method, route.path).observe(time.perf_counter() - started)
+    return response
 
 
 def get_publisher(request: Request) -> Publisher:
