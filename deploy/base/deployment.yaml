@@ -32,6 +32,8 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            - name: metrics
+              containerPort: 9090
           # RABBITMQ_URL: the namespace's own RabbitMQ vhost with its user (infra #21).
           envFrom:
             - secretRef:
