@@ -11,6 +11,11 @@
 # it: the one request that failed on 3 December was underway when k3s-3 went down. So POST can be
 # retried too, and even a report that reached ingest twice would be saved once, because tracker
 # saves each report once by its key (#10).
+#
+# Five tries, not three (#38). With two pods of a service, one of them on a machine that is down,
+# each try picks the dead one half of the time, so 1 request in 8 failed all three tries: in the
+# reboot under load on 7 December senders got 77 answers 504. With five tries it is 1 in 32, and
+# such a request takes at most 4 s more.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -18,6 +23,6 @@ metadata:
   namespace: kube-system
 spec:
   retry:
-    attempts: 3
+    attempts: 5
     initialInterval: 100ms
     retryNonIdempotentMethod: true
