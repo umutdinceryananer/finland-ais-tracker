@@ -21,11 +21,13 @@ class FakePublisher:
     def __init__(self, fail=False):
         self.fail = fail
         self.sent = []
+        self.request_ids = []
 
-    async def publish(self, body, message_id):
+    async def publish(self, body, message_id, request_id=None):
         if self.fail:
             raise PublishError("no confirm")
         self.sent.append((body, message_id))
+        self.request_ids.append(request_id)
 
 
 def client_with(publisher):
@@ -105,3 +107,27 @@ def test_healthz_is_not_counted():
     before = count("200", path="/healthz", method="GET")
     client_with(FakePublisher()).get("/healthz")
     assert count("200", path="/healthz", method="GET") == before == 0.0
+
+
+def test_a_request_id_goes_on_with_the_report_and_comes_back():
+    pub = FakePublisher()
+    r = client_with(pub).post("/v1/reports", json=REPORT, headers={"X-Request-Id": "demo-1"})
+    assert r.status_code == 202
+    assert r.headers["x-request-id"] == "demo-1"
+    assert pub.request_ids == ["demo-1"]
+
+
+def test_a_report_without_a_request_id_goes_on_without_one():
+    pub = FakePublisher()
+    r = client_with(pub).post("/v1/reports", json=REPORT)
+    assert r.status_code == 202
+    assert "x-request-id" not in r.headers
+    assert pub.request_ids == [None]
+
+
+def test_a_request_id_that_could_spoil_the_log_is_refused():
+    pub = FakePublisher()
+    c = client_with(pub)
+    for bad in ("demo 1", "demo;1", "demo/1", "x" * 65, ""):
+        assert c.post("/v1/reports", json=REPORT, headers={"X-Request-Id": bad}).status_code == 400
+    assert pub.sent == []

@@ -8,7 +8,7 @@ The Ship Tracker is the ITI8801 Cloud Architectures and DevOps team project of t
 
 Large ships carry a radio that keeps sending their ID, position and speed. This system is called AIS. Coast stations pick up these messages, and Finland publishes them for free through [Digitraffic](https://digitraffic.fi/en/marine-traffic).
 
-The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. It also marks two events, a ship that goes silent for a long time and a ship that moves slowly inside a watch area.
+The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. For now the reports come from a recording. The live feed, and marks for ships that go silent or move slowly inside a watch area, are planned but not built yet.
 
 The app itself stays small. The course points come from keeping it running under load, through deploys, and while its machines are hard-rebooted.
 
@@ -24,9 +24,9 @@ A report comes in through the app address and Traefik. `ingest` puts it on Rabbi
 |---|---|
 | [infra](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra) | Terraform, cluster setup, the work log, the process documents, milestones and issues |
 | [ingest](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-ingest) | The public write API |
-| [tracker](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-tracker) | Saves each report once and finds events |
-| [watch](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-watch) | Map page, read API and watch areas |
-| [loadgen](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-loadgen) | Load generator and live bridge |
+| [tracker](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-tracker) | Saves each report once |
+| [watch](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-watch) | Map page and read API |
+| [loadgen](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-loadgen) | Load generator |
 
 Each service has its own pipeline and deployment, and is changed and deployed on its own.
 
@@ -114,7 +114,6 @@ Other fields are ignored.
 - `GET /healthz` answers `200` when the process is up. It does not check RabbitMQ.
 - `GET /docs` is the interactive API page.
 
-
 ## Metrics
 
 With `METRICS_PORT` set (the image sets `9090`), Prometheus metrics are served at `/metrics` on that port. Traefik does not pass this port on. The agent in the cluster reads the container port named `metrics`.
@@ -125,6 +124,18 @@ With `METRICS_PORT` set (the image sets `9090`), Prometheus metrics are served a
 | `http_request_duration_seconds` | `method`, `path` | Time from a request's arrival to the end of its answer |
 
 The two names and labels are the same as in watch, so one dashboard shows both. The dashboard of ingest is `bastion/monitoring/grafana/dashboards/ingest.json` in the infra repo.
+
+## Follow one report by its id
+
+A report sent with the header `X-Request-Id` gets one log line in ingest and one in tracker, both with that id (infra #37). Other reports get no line, because at 50 a second that would fill the logs. The id may have letters, digits, `-` and `_`, at most 64 of them. Any other id is answered with `400`. ingest sends the id back in the same header.
+
+```
+curl -i -H 'X-Request-Id: demo-1' -H 'Content-Type: application/json' \
+  -d '{"mmsi": 230999999, "time": 1800000000, "lat": 59.44, "lon": 24.75, "source": "live"}' \
+  https://ships.yananer.dev:8443/v1/reports
+```
+
+Then in Grafana, Explore, Loki: `{namespace="production"} |= "demo-1"` shows the line of ingest, `request demo-1: report 230999999:1800000000 accepted`, and the line of tracker, `request demo-1: report 230999999:1800000000 saved`. Sent a second time, tracker says that the report was there already and was not saved again. watch shows the position at https://ships.yananer.dev:8443/v1/ships/230999999/track.
 
 ## Tests
 
@@ -138,7 +149,7 @@ The tests replace RabbitMQ with a fake, so they need no Docker.
 
 ingest is built and deployed by the shared pipeline of [infra `ci/`](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/tree/main/ci): a merge to main deploys to staging, and a tag that starts with `v` deploys that commit to production ([deploy.md](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/docs/deploy.md)). `deploy/` holds what is deployed. Staging runs one pod. Production runs two pods on two different machines, so that reports are still taken while one machine is hard-rebooted.
 
-Traefik sends two paths on the app address to ingest: `POST /v1/reports` and `GET /healthz`. The address is `https://ships.yananer.dev:8443` in production and `https://staging.ships.yananer.dev:8443` in staging, and both open only from TalTech's network. `/docs` is not served there.
+Traefik sends two paths on the app address to ingest: `POST /v1/reports` and `GET /healthz`. The address is `https://ships.yananer.dev:8443` in production and `https://staging.ships.yananer.dev:8443` in staging, and both open only from TalTech's network, which the security group in [infra `terraform/access.tf`](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/terraform/access.tf) sees to. `/docs` is not served there.
 
 ```
 curl -i -X POST https://staging.ships.yananer.dev:8443/v1/reports \
@@ -146,7 +157,7 @@ curl -i -X POST https://staging.ships.yananer.dev:8443/v1/reports \
   -d '{"mmsi": 230123456, "source": "recording", "time": 1730800000, "lat": 59.95, "lon": 24.9}'
 ```
 
-ingest reads `RABBITMQ_URL` from the Secret `rabbitmq` of its namespace. That is the namespace's own RabbitMQ vhost with its user. A pod is ready as soon as it answers `/healthz`, also while RabbitMQ is away. It then answers 503, and the sender tries again.
+ingest reads `RABBITMQ_URL` from the Secret `rabbitmq` of its namespace. That is the namespace's own RabbitMQ vhost with its user. A pod is ready as soon as it answers `/healthz`, also while RabbitMQ is away. It then answers 503, and the sender tries again. When the machine of the RabbitMQ that ingest is connected to dies, the next report gets no confirm, and ingest gives that connection up after 5 s, so the report after it goes over a new connection to another RabbitMQ. A heartbeat catches a silent connection after 18 s at the latest (`app/broker.py`).
 
 In the image uvicorn writes no line for each request, because at 50 reports a second that would fill the logs. A report that could not be published is still logged.
 

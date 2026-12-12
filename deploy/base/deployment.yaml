@@ -20,6 +20,8 @@ spec:
       labels:
         app.kubernetes.io/name: ingest
     spec:
+      # ingest does not use the Kubernetes API, so its pods get no token for it.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         seccompProfile:
@@ -57,8 +59,8 @@ spec:
             preStop:
               sleep:
                 seconds: 5
-          # Memory is tight in the cluster (infra docs/decisions.md, Memory estimate). To be
-          # measured in staging under load.
+          # In the run of infra #28, 50 reports a second over two pods, a pod used 40 MiB and at
+          # most 0.13 CPU (infra docs/decisions.md, Memory estimate).
           resources:
             requests:
               cpu: 50m
