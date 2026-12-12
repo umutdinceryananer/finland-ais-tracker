@@ -23,6 +23,7 @@ In **#general** of the Discord server for the alerts. Ask Umut for an invitation
    ssh -N -L 3000:127.0.0.1:3000 -L 9090:192.168.42.154:9090 ubuntu@193.40.156.144
    ssh ubuntu@193.40.156.144 'sudo cat /etc/grafana/admin-password'; echo
    ```
+
    Then http://localhost:3000, user `admin`, the password from the second line, dashboard "Ship Tracker overview". Logs are under Explore, Loki, for example `{namespace="production", app="ingest"}`. Prometheus, with its alerts, is at http://localhost:9090. For `kubectl` you also need the cluster tunnel (`docs/access.md`, Cluster).
 
 ## The important alerts
