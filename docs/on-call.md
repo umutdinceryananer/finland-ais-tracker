@@ -11,8 +11,8 @@ In **#general** of the Discord server for the alerts. Ask Umut for an invitation
 ## Who looks
 
 - Whoever sees an alert first writes **"I look"** under it, and writes the cause and what they did when it is over.
-- During the demo one named person watches the channel: **____**.
-- A critical alert (ReportsNotAccepted, AppAddressDown, ReportsNotSaved, RabbitMQNodeMissing, PostgresInstanceDown) that nobody has answered in 10 minutes: ask in the team's group chat.
+- During the demo one named person watches the channel: **Umut**
+- A critical alert (ReportsNotAccepted, AppAddressDown, ReportsNotSaved, AcceptedReportDropped, MachineDown, RabbitMQNodeMissing, PostgresInstanceDown) that nobody has answered in 10 minutes: ask in the team's group chat.
 
 ## The first three steps, for every alert
 
@@ -28,6 +28,9 @@ In **#general** of the Discord server for the alerts. Ask Umut for an invitation
 
 ## The important alerts
 
+- **ReportsNotAccepted.** Reports are refused: this is the alert for stopped writes. If AppAddressDown fires too, start there. Otherwise look at ingest: `kubectl -n production get pods -l app.kubernetes.io/name=ingest`, and its log in Loki, `{namespace="production", app="ingest"} |= "publish failed"`. That line means that RabbitMQ does not confirm, so check RabbitMQ next (`kubectl -n data get pods`).
+- **ReportsNotSaved.** Reports are accepted but wait in the queue. Nothing is lost yet, they are safe in RabbitMQ. Look at tracker's pods and log (`{namespace="production", app="tracker"}`) and at PostgreSQL (`kubectl -n data get cluster pg`). When tracker or PostgreSQL is back, the queue empties by itself.
+- **AcceptedReportDropped** (from the logs). tracker threw away a report that ingest had accepted, so that report is lost. The line `dropping invalid report` in tracker's log says what was wrong with it. Tell Umut.
 - **AppAddressDown.** Users cannot reach the app. `ssh ubuntu@193.40.156.144 'sudo journalctl -u watcher -n 50'` shows which machine holds the address and whether the watcher moved it, which takes seconds. If it stays down, check `systemctl status watcher` on the bastion. If ReportsNotAccepted fires too, start here.
 - **TraefikDown.** One machine's Traefik does not answer, and the watcher does not move the address onto it. `kubectl -n kube-system get pods -o wide | grep traefik`, then its log. If that machine holds the address, expect AppAddressDown.
 - **MachineDown.** Silent for 2 minutes, so not a plain reboot (back in about 30 s). Check the machine in Waldur and by SSH through the bastion, and `kubectl get nodes`. After 5 minutes Kubernetes moves the pods, but PostgreSQL and RabbitMQ wait for their disk.
