@@ -2,8 +2,10 @@ FROM python:3.13-slim
 
 # The pod's file system is read-only (deploy/base/deployment.yaml), so Python must not try to
 # write its compiled files. Log lines go out at once, not when a buffer is full.
+# The metrics server of ingest listens on METRICS_PORT; without it, it does not start.
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    METRICS_PORT=9090
 
 # Not root: the pod runs as this user (deploy/base/deployment.yaml).
 RUN useradd --uid 10001 --no-create-home app
