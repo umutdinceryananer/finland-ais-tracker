@@ -77,3 +77,35 @@ def test_the_request_id_goes_into_the_message():
     asyncio.run(publisher.publish(b"{}", "230123456:1730800001"))
 
     assert headers == [{"x-request-id": "demo-1"}, {}]
+
+
+class Connection:
+    def __init__(self):
+        self.closed = 0
+
+    async def close(self):
+        self.closed += 1
+
+
+def test_a_report_without_a_confirm_gives_the_connection_up_once():
+    class Exchange:
+        async def publish(self, *args, **kwargs):
+            raise TimeoutError  # no confirm within the timeout, as from a machine that died
+
+    connection = Connection()
+
+    async def run():
+        publisher = Publisher("amqp://guest:guest@localhost/")
+        publisher._connection, publisher._exchange = connection, Exchange()  # as if connected
+        results = await asyncio.gather(
+            *(publisher.publish(b"{}", f"230123456:{n}") for n in range(3)), return_exceptions=True
+        )
+        for _ in range(3):
+            await asyncio.sleep(0)  # the connection is closed in the background
+        return publisher, results
+
+    publisher, results = asyncio.run(run())
+
+    assert all(isinstance(result, PublishError) for result in results)
+    assert publisher._exchange is None  # so the next report opens a new connection
+    assert connection.closed == 1  # once, although three reports timed out on it
