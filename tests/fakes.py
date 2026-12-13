@@ -31,4 +31,4 @@ def position(time: int, lat: float = 59.5, lon: float = 24.7, **rest) -> dict:
 
 
 def ship(mmsi: int, time: int, **rest) -> dict:
-    return {"mmsi": mmsi, **position(time, **rest)}
+    return {"mmsi": mmsi, **position(time, **{"nav_status": 0, **rest})}

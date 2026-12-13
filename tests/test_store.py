@@ -20,7 +20,8 @@ pytestmark = pytest.mark.anyio
 
 URL = os.environ.get("TEST_DATABASE_URL")
 
-# tracker's tables, copied from its migrations/001_positions.sql. watch reads them and never
+# tracker's tables, copied from its migrations/, without the columns that
+# watch does not read. watch reads them and never
 # makes them. When tracker changes a column that watch reads, this copy changes with it.
 TABLES = """
 CREATE TABLE positions (
@@ -32,6 +33,7 @@ CREATE TABLE positions (
     cog      real,
     heading  smallint,
     saved_at timestamptz      NOT NULL DEFAULT now(),
+    nav_status smallint,
     PRIMARY KEY (mmsi, time, lat, lon)
 );
 CREATE TABLE ship_counts (
@@ -87,11 +89,13 @@ async def store(admin):
     await store.close()
 
 
-async def save(conn, mmsi, time, lat=59.5, lon=24.7, sog=None, cog=None, heading=None) -> None:
+async def save(
+    conn, mmsi, time, lat=59.5, lon=24.7, sog=None, cog=None, heading=None, nav_status=None
+) -> None:
     """Saves one report the way tracker does: the position, and one more on the ship's counter."""
     await conn.execute(
-        "INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        "INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading, nav_status) "
+        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
         mmsi,
         time,
         lat,
@@ -99,6 +103,7 @@ async def save(conn, mmsi, time, lat=59.5, lon=24.7, sog=None, cog=None, heading
         sog,
         cog,
         heading,
+        nav_status,
     )
     await conn.execute(
         "INSERT INTO ship_counts (mmsi, reports) VALUES ($1, 1) "
@@ -110,7 +115,7 @@ async def save(conn, mmsi, time, lat=59.5, lon=24.7, sog=None, cog=None, heading
 async def test_latest_is_the_newest_report_of_each_ship(admin, store):
     await save(admin, 276222222, 900, 59.9, 25.1)
     await save(admin, 230111111, 1000, 59.40, 24.70, sog=11.2, cog=87.5, heading=88)
-    await save(admin, 230111111, 1060, 59.4123456789, 24.75, sog=12.3, cog=88.0, heading=89)
+    await save(admin, 230111111, 1060, 59.4123456789, 24.75, sog=12.3, cog=88.0, heading=89, nav_status=5)
     await save(admin, 230111111, 1030, 59.41, 24.72, sog=11.9, cog=87.9, heading=88)
 
     first, second = await store.latest()
@@ -123,6 +128,7 @@ async def test_latest_is_the_newest_report_of_each_ship(admin, store):
         "sog": 12.3,
         "cog": 88.0,
         "heading": 89,
+        "nav_status": 5,
     }
     assert second == {
         "mmsi": 276222222,
@@ -132,6 +138,7 @@ async def test_latest_is_the_newest_report_of_each_ship(admin, store):
         "sog": None,
         "cog": None,
         "heading": None,
+        "nav_status": None,
     }
 
 

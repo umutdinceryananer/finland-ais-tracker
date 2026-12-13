@@ -7,3 +7,11 @@ h1 { font-size: 1.2rem; margin: 0; }
 #state.late { background: #b42318; color: #fff; font-weight: 600; padding: 0.1rem 0.6rem; border-radius: 3px; }
 #map { flex: 1; }
 .ship { font-variant-numeric: tabular-nums; }
+/* The sign beside a ship that lies still, and in the legend. */
+.sign { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 18px; height: 18px;
+  background: #fff; border: 1px solid currentColor; border-radius: 4px; font: 700 12px/1 system-ui, sans-serif; }
+.sign.anchor { color: #0b4f8a; }
+.sign.port { color: #1b7a43; }
+.sign.unknown { color: #9a5b00; }
+.legend { background: #fff; padding: 0.4rem 0.6rem; border-radius: 4px; box-shadow: 0 1px 4px rgb(0 0 0 / 30%); }
+.legend div { display: flex; align-items: center; gap: 0.5rem; margin: 0.15rem 0; }

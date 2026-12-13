@@ -59,6 +59,7 @@ class Position(BaseModel):
 
 class Ship(Position):
     mmsi: int
+    nav_status: int | None
 
 
 class Positions(BaseModel):

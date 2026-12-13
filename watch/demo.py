@@ -2,13 +2,15 @@
 
 The ships sail up and down the Gulf of Finland, between a point south of Hanko and a point
 south of Kotka, each in a lane of its own. Where a ship is depends only on the time, so the
-track of a ship always fits its latest position. A ship reports every 10 seconds.
+track of a ship always fits its latest position. A ship reports every 10 seconds. One ship in 20
+lies at anchor and one in 20 is moored, each where its way starts.
 """
 
 import random
 import time
 
 STEP = 10  # seconds between two reports of a ship
+UNDER_WAY, AT_ANCHOR, MOORED = 0, 1, 5  # AIS's numbers for what a ship is doing
 WEST = (59.55, 23.00)  # latitude and longitude of the route's two ends
 EAST = (59.95, 26.60)
 ROUTE_NM = 111.4  # the distance between them in nautical miles
@@ -29,6 +31,12 @@ class DemoStore:
             )
             for number in range(ships)
         ]
+        self._status = {}
+        for number, (mmsi, start, lane, _) in enumerate(self._ships):
+            status = {3: AT_ANCHOR, 4: MOORED}.get(number % 20, UNDER_WAY)
+            self._status[mmsi] = status
+            if status != UNDER_WAY:
+                self._ships[number] = (mmsi, start, lane, 0.0)
         self._by_mmsi = {ship[0]: ship for ship in self._ships}
 
     @staticmethod
@@ -54,7 +62,10 @@ class DemoStore:
 
     async def latest(self) -> list[dict]:
         now = self._now()
-        return [{"mmsi": ship[0], **self._at(ship, now)} for ship in self._ships]
+        return [
+            {"mmsi": ship[0], **self._at(ship, now), "nav_status": self._status[ship[0]]}
+            for ship in self._ships
+        ]
 
     async def track(self, mmsi: int, minutes: int, limit: int) -> list[dict]:
         ship = self._by_mmsi.get(mmsi)

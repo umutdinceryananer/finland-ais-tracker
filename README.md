@@ -73,8 +73,8 @@ GET /v1/positions
 {
   "read_at": 1796436187,
   "ships": [
-    {"mmsi": 230111111, "time": 1796436180, "lat": 59.775364, "lon": 24.35533, "sog": 9.2, "cog": 77.6, "heading": 78},
-    {"mmsi": 276222222, "time": 1796436121, "lat": 59.543409, "lon": 23.164838, "sog": null, "cog": null, "heading": null}
+    {"mmsi": 230111111, "time": 1796436180, "lat": 59.775364, "lon": 24.35533, "sog": 9.2, "cog": 77.6, "heading": 78, "nav_status": 0},
+    {"mmsi": 276222222, "time": 1796436121, "lat": 59.543409, "lon": 23.164838, "sog": null, "cog": null, "heading": null, "nav_status": null}
   ]
 }
 ```
@@ -85,9 +85,10 @@ GET /v1/positions
 | `mmsi` | The ship's ID |
 | `time` | The time of the ship's report, in seconds since 1970 |
 | `lat`, `lon` | The position in degrees |
-| `sog` | The speed in knots, or `null` |
-| `cog` | The course in degrees, or `null` |
+| `sog` | The speed in knots, or `null`. 102.3 is AIS's number for a speed that the ship does not know |
+| `cog` | The course in degrees, or `null`. 360 means not known |
 | `heading` | Where the bow points in degrees, or `null` |
+| `nav_status` | What the ship says it is doing, in AIS's numbers: 0 is under way, 1 at anchor, 5 moored. `null` if it did not say. Only in this answer, not in a track. It comes from tracker's column `nav_status`, so tracker has to be deployed with that migration before this version of watch |
 
 watch holds this answer in memory and reads it again from the database every 2 seconds. So the answer is a few seconds old at most, and it costs the same however many ask. While the database does not answer, as during a failover, watch goes on giving the positions it has, and `read_at` stops moving.
 
@@ -135,7 +136,7 @@ $env:WATCH_DEMO = "1"
 python -m watch
 ```
 
-That is PowerShell. In bash it is `WATCH_DEMO=1 python -m watch`. Then open http://localhost:8080 for the page, http://localhost:8080/v1/positions for the positions and http://localhost:8080/docs for a page that tries each request. 200 ships sail up and down the Gulf of Finland, and each has a track.
+That is PowerShell. In bash it is `WATCH_DEMO=1 python -m watch`. Then open http://localhost:8080 for the page, http://localhost:8080/v1/positions for the positions and http://localhost:8080/docs for a page that tries each request. 200 ships sail up and down the Gulf of Finland, 20 of them lie at anchor or moored, and each has a track.
 
 **With real reports**, start the PostgreSQL and the RabbitMQ of the [tracker](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-tracker) repo with its `docker compose up -d`, run tracker so that it makes its tables, and then `python -m watch`. watch reads tracker's database on `localhost:5433` unless `DATABASE_URL` says otherwise. It only reads: the tables are tracker's.
 
@@ -205,6 +206,7 @@ A line of a request has `request_id`, `method`, `path`, `route`, `status` and `d
 
 - Every 2 seconds the page asks `/v1/positions`. A ship that is already on the map moves; the dots are drawn on a canvas, which keeps a recording of 750 ships smooth. On the first answer with ships the map moves to the ships in the Baltic. A few ships report from far inland in Russia. They are on the map too, but the first view leaves them out, because fitting them in would make the Baltic small (infra #49). Before that it shows the Gulf of Finland.
 - A hover over a ship shows its MMSI, speed, course and the time of its report. Ships whose report is more than 10 minutes older than the newest report in the answer are grey. Times are compared with the newest report and never with the browser's clock, because a replayed recording runs ahead of it.
+- From zoom 9 on, a ship that lies still has a sign beside its dot: an anchor for a ship at anchor, a ship at a quay for one that is moored in port. A legend in the corner names them. The ship says so itself (`nav_status`). The crew sets that by hand and may forget it, so a ship that does 2 knots or more gets no sign, and one that lies still and says it is under way gets none either. A ship that does not know its speed has a question mark, and the hover says "not reported" instead of 102.3 knots.
 - A click on a ship asks `/v1/ships/<mmsi>/track` and draws its last hour as a line, which then grows with the ship's new reports. A click on another ship replaces the line.
 - When `read_at` stands still for 10 seconds, or a request fails or takes longer than 5 seconds, the line at the top turns red and says so, and the ships stay where they were last seen. This is what the demo shows while the database fails over.
 
