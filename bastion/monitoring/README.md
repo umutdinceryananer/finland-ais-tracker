@@ -8,7 +8,7 @@ Metrics, logs, dashboards and alerts for the Ship Tracker (#31). They run on the
 | bastion | blackbox_exporter 0.29 | Every 15 s it asks `https://ships.yananer.dev:8443` the way a user does, sends a test report the way a ship does, and asks each machine's Traefik the way the watcher does |
 | bastion | Alertmanager 0.35 | Sends every alert of `alerts.yml` to the team's Discord channel, and again when it is resolved |
 | bastion | Loki 3.7 | Keeps the pods' logs 7 days, and checks them for the alert in `loki-alerts.yml` |
-| bastion | Grafana 13.3 | The dashboards: "Ship Tracker overview" of ours and "Node Exporter Full" from grafana.com |
+| bastion | Grafana 13.3 | The dashboards: "Ship Tracker overview", one each for ingest, tracker and watch, and "Node Exporter Full" from grafana.com |
 | bastion | node_exporter 1.13 | The bastion itself, its services (an alert when the watcher stops), and pg-backup's last success |
 | every k3s machine | node_exporter | The machine, on the host network, port 9100 |
 | every k3s machine | Grafana Alloy 1.22 | Sends the metrics and logs of the pods on its machine to the bastion |

@@ -40,10 +40,13 @@ We were watching the load generator, which showed 30 accepted reports a second i
 |---|---|
 | ingest has a heartbeat of 5 s, so it gives a silent connection up after 18 s. Then it tries to connect every second | iti8801-rebased-ingest!4, in production since 7 December |
 | A report that waits on a connection that is given up gets a 503 at once. The test of the fix showed that it would have got a 500 | iti8801-rebased-ingest!4 |
-| tracker does the same with RabbitMQ, and closes a database connection that it does not use | iti8801-rebased-tracker!3, in staging since 7 December |
-| An alert when reports stop | #36, still to do |
+| tracker does the same with RabbitMQ, and closes a database connection that it does not use | iti8801-rebased-tracker!3, in production since 11 December |
+| An alert, ReportsNotAccepted, fires a minute after reports stop | #36, since 7 December |
+| ingest gives a connection up at the first report without a confirm, after 5 s, and Traefik tries five pods instead of three | iti8801-rebased-ingest!8 and !48, since 12 December |
 
 **Did it help?** On 7 December we hard-rebooted k3s-3 again, in a harder case: the only ingest pod that stayed was connected to the RabbitMQ on k3s-3. ingest gave the connection up after 18 s, and reports were accepted again after 20 s. All 25,833 different reports are in the database once each.
+
+On 12 December, with the last change in the table, the same reboot stopped reports for 15 s. Senders got 20 answers 504 instead of 77, and all 29,203 different reports are in the database once each.
 
 ## What we learned
 

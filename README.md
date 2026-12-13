@@ -38,7 +38,7 @@ Each service has its own pipeline and deployment, and is changed and deployed on
 | Stated load | 50 writes and 20 reads per second. Writes are also tested at 100 |
 | Machines | One ETAIS tenant with three k3s servers and a bastion, each 2 vCPU and 4 GB |
 | Queue | RabbitMQ with quorum queues, three copies |
-| Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are kept for 7 days |
+| Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are to be kept for 7 days, and nothing deletes older ones yet |
 | App address | A floating IP on one machine's port. When that machine stops answering, a watcher on the bastion moves it to a healthy machine. HTTPS on port 8443 on a name under yananer.dev with Let's Encrypt, because TalTech blocks 80 and 443 |
 | Access | SSH only through the bastion, from TalTech, the VPN and our homes |
 | Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. Alerts go to Discord |
@@ -73,8 +73,12 @@ Everything here reaches the tenant through a pipeline on main, and a merge reque
 - `.gitlab-ci.yml`, the Terraform pipeline. A merge request shows the plan, and a merge to main applies it unless it deletes something (#5)
 - `bastion/waldur-keepalive/`, keeps the pipeline's Waldur token alive from the bastion
 - `bastion/gitlab-runner/`, the deploy runner on the bastion and its account in the cluster (#19)
+- `bastion/watcher/`, moves the app address to a healthy machine when the one that holds it stops answering (#18)
+- `bastion/monitoring/`, Prometheus, Loki, Grafana and Alertmanager with the dashboards, the alerts and the SLO (#31, #36)
+- `bastion/backup/`, the hourly dumps of PostgreSQL (#30)
 - `cluster/`, the cluster's own parts: namespaces, limits, the deploy accounts and the members' rights (#20), Traefik on 8443 and cert-manager with the app's certificate (#17), RabbitMQ (#21) and PostgreSQL (#22). A merge to main applies it
 - `scripts/rabbitmq_users.sh` and `scripts/postgres_users.sh`, the vhosts, roles and passwords of RabbitMQ and PostgreSQL, and the Secrets that give the services their addresses
+- `scripts/rabbitmq_dead_letter.sh`, the queue for reports that RabbitMQ gives up on, so that none is dropped (#21)
 - `ci/`, the shared build and deploy that every service's pipeline includes, with an example service (#23)
 - `poc/rabbitmq-reboot-test/`, the test that hard-rebooted a machine while RabbitMQ took messages (#21)
 - `docs/access.md`, `docs/deploy.md`, `docs/developer-path.md`, `docs/on-call.md` and `docs/restore.md`, the five process documents: how a member gets in, how a service is deployed and rolled back, how a developer works, who answers an alert, and how a database is put back from a dump
