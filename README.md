@@ -38,7 +38,7 @@ Each service has its own pipeline and deployment, and is changed and deployed on
 | Stated load | 50 writes and 20 reads per second. Writes are also tested at 100 |
 | Machines | One ETAIS tenant with three k3s servers and a bastion, each 2 vCPU and 4 GB |
 | Queue | RabbitMQ with quorum queues, three copies |
-| Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are kept for 7 days |
+| Database | PostgreSQL with CloudNativePG, a primary and a synchronous standby. Positions are to be kept for 7 days, and nothing deletes older ones yet |
 | App address | A floating IP on one machine's port. When that machine stops answering, a watcher on the bastion moves it to a healthy machine. HTTPS on port 8443 on a name under yananer.dev with Let's Encrypt, because TalTech blocks 80 and 443 |
 | Access | SSH only through the bastion, from TalTech, the VPN and our homes |
 | Monitoring | Prometheus, Loki, Grafana and Alertmanager on the bastion. Alerts go to Discord |
@@ -87,13 +87,13 @@ cd /srv/loadgen
 loadgen recording --url https://ships.yananer.dev:8443
 ```
 
-Set up on 3 December: the setup ran on the bastion, the install script ran as the deploy runner's user like the job does, and the recording is in place. From the bastion the load generator reached the app address, and stopped because ingest is not deployed yet.
+Set up on 3 December: the setup ran on the bastion, the install script ran as the deploy runner's user like the job does, and the recording is in place. Since 6 December it has sent the recording to production from there: 30 minutes at 50 reports a second, 15 minutes at 100, and the runs with the hard reboots and the schema change. The results are in infra `docs/decisions.md`.
 
 ## What it sends
 
 - Only the `vessels-v2/<mmsi>/location` messages of the recording, 1,806,959 in 13 hours, in recorded order. Metadata and status lines are skipped. So is a line that cannot be read, and the rest of a part that breaks off. The last line of a run counts them as `unreadable`. This recording has none.
 - Each message as it was recorded, plus the `mmsi` from the topic and `"source": "recording"`. That is the format ingest takes, see its README. ingest answers a report without a source with 422, and such a report would only land in `rejected.tsv`.
-- The recording is moved in time, so that its first report is now. All reports move by the same amount, so the map looks live and the 7 day retention keeps them. The recording averages 39 reports per second, so at 50 per second the replay runs about 1.3 times faster, and the report times run ahead of the clock by about 18 minutes per hour, 9 minutes in the 30 minute run of infra #28. That is accepted: ingest, tracker and watch take a time in the future. `--original-time` sends the times of 5 November instead.
+- The recording is moved in time, so that its first report is now. All reports move by the same amount, so the map looks live. The recording averages 39 reports per second, so at 50 per second the replay runs about 1.3 times faster, and the report times run ahead of the clock by about 18 minutes per hour, 9 minutes in the 30 minute run of infra #28. That is accepted: ingest, tracker and watch take a time in the future. `--original-time` sends the times of 5 November instead.
 - 10,819 reports in the recording have the same ship and time as an earlier one. They are sent anyway.
   - 4,471 of them also have the same position. They are copies, as if two stations heard one ship, and tracker saves each of them once.
   - 6,348 of them, from 157 ships, have another position. Most are less than 10 m from the earlier one. 295 are from one MMSI, 230991670, that is sent from two places 110 to 118 km apart. These are reports of their own, and tracker saves every one of them. That is why tracker's key is the ship, the time and the position (infra #10). With the ship and the time alone, these reports would be accepted and then lost.
@@ -105,7 +105,7 @@ One read starts every 1/20 s (`--read-rate`), in turns:
 - `GET /v1/positions`, the latest position of every ship
 - `GET /v1/ships/<mmsi>/track`, the track of a ship that was in one of the last 1,000 reports sent, so the ship is there to read
 
-watch's read API is not settled yet (infra #11), so both paths are options, `--positions-path` and `--track-path`, and can be changed without touching the code.
+Both paths are options, `--positions-path` and `--track-path`, so they can be changed without touching the code.
 
 A read is counted and never sent again. Reads change nothing, so a failed read is just a failed read, and they need no list like `accepted.tsv`. In the reads line, `ok` counts the 2xx answers, `errors` everything else: another status, no answer within 5 s (`--read-timeout`), or no connection. The latency is that of the `ok` reads of the last 10 seconds. At most 100 reads wait for an answer at once (`--max-reads-in-flight`). A read that would be one more is not started and counted as `skipped`, so a slow watch shows up as latency and skipped reads, not as a pile of open connections.
 
@@ -146,7 +146,7 @@ loadgen check runs/<run>
 
 That is staging. For production, write `production` in place of `staging`. kubectl closes the forwarded port when the check's connection ends, so start it again for the next check.
 
-Tried on 5 December against the staging database, where tracker's tables were still empty: a made-up run of three reports came back as three lost reports, with status 1. A run with real reports comes once ingest is on staging.
+Tried on 5 December with a made-up run of three reports that were never sent: they came back as three lost reports, with status 1. Since 6 December the real runs against production are checked this way, also the ones with a hard reboot, and no report was lost.
 
 ## Retries
 
@@ -158,7 +158,7 @@ While ingest is down, at most 200 reports wait for an answer (`--max-in-flight`)
 
 Tested on 29 November against ingest from !4 with RabbitMQ in Docker. At 50 per second for 2 minutes, 6,001 reports were accepted and the queue grew by exactly 6,001. RabbitMQ was then stopped during a 3 minute run, for 25 seconds plus 15 seconds to start again. The 200 waiting reports were retried 1,400 times in all, ingest reconnected by itself, and 7,326 reports were accepted while the queue grew by exactly 7,326.
 
-Reads tried on 3 December against stand-ins for ingest and watch, a small Python server that keeps the reports it gets and answers the reads from them. The load generator sent 50 reports and 20 reads a second, steady to one decimal, and every read ended up counted. As the stand-in's answer of all positions grew, it slowed down to a p50 of 3 s, and the load generator showed that as latency, not as more connections. A run against the real watch comes once watch runs locally (infra #11).
+Reads tried on 3 December against stand-ins for ingest and watch, a small Python server that keeps the reports it gets and answers the reads from them. The load generator sent 50 reports and 20 reads a second, steady to one decimal, and every read ended up counted. As the stand-in's answer of all positions grew, it slowed down to a p50 of 3 s, and the load generator showed that as latency, not as more connections. Against the real watch in production, 95 % of the reads were answered within 23 ms in the 30 minute run of 6 December (infra #28).
 
 ## Tests
 
