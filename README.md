@@ -8,7 +8,7 @@ The Ship Tracker is the ITI8801 Cloud Architectures and DevOps team project of t
 
 Large ships carry a radio that keeps sending their ID, position and speed. This system is called AIS. Coast stations pick up these messages, and Finland publishes them for free through [Digitraffic](https://digitraffic.fi/en/marine-traffic).
 
-The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. It also marks two events, a ship that goes silent for a long time and a ship that moves slowly inside a watch area.
+The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. For now the reports come from a recording. The live feed, and marks for ships that go silent or move slowly inside a watch area, are planned but not built yet.
 
 The app itself stays small. The course points come from keeping it running under load, through deploys, and while its machines are hard-rebooted.
 
@@ -24,9 +24,9 @@ A report comes in through the app address and Traefik. `ingest` puts it on Rabbi
 |---|---|
 | [infra](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra) | Terraform, cluster setup, the work log, the process documents, milestones and issues |
 | [ingest](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-ingest) | The public write API |
-| [tracker](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-tracker) | Saves each report once and finds events |
-| [watch](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-watch) | Map page, read API and watch areas |
-| [loadgen](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-loadgen) | Load generator and live bridge |
+| [tracker](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-tracker) | Saves each report once |
+| [watch](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-watch) | Map page and read API |
+| [loadgen](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-loadgen) | Load generator |
 
 Each service has its own pipeline and deployment, and is changed and deployed on its own.
 
@@ -77,9 +77,10 @@ Everything here reaches the tenant through a pipeline on main, and a merge reque
 - `scripts/rabbitmq_users.sh` and `scripts/postgres_users.sh`, the vhosts, roles and passwords of RabbitMQ and PostgreSQL, and the Secrets that give the services their addresses
 - `ci/`, the shared build and deploy that every service's pipeline includes, with an example service (#23)
 - `poc/rabbitmq-reboot-test/`, the test that hard-rebooted a machine while RabbitMQ took messages (#21)
-- `docs/access.md` and `docs/deploy.md`, two of the five process documents: how a member gets in, and how a service is deployed and rolled back
+- `docs/access.md`, `docs/deploy.md`, `docs/developer-path.md`, `docs/on-call.md` and `docs/restore.md`, the five process documents: how a member gets in, how a service is deployed and rolled back, how a developer works, who answers an alert, and how a database is put back from a dump
+- `docs/post-mortem.md`: why ingest refused reports for three minutes on 6 December, and what we changed
+- `docs/cost.md`: what the tenant costs, what we use of it, and the right size
 - `scripts/sign-member.sh`, signs a member's certificate for the cluster
 - `WORKLOG.md`, the work log
-- The other three process documents, as the issues add them
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY

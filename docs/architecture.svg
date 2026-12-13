@@ -33,8 +33,9 @@
 <text x="130" y="289" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">TalTech runner</tspan></text>
 <rect x="24" y="355" width="212" height="150" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
 <text x="38" y="407" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Still open</tspan></text>
-<text x="38" y="424" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- services' metrics and SLO</tspan></text>
-<text x="38" y="441" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- live bridge</tspan></text>
+<text x="38" y="424" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- live feed</tspan></text>
+<text x="38" y="441" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- ship events</tspan></text>
+<text x="38" y="458" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- watch areas</tspan></text>
 <rect x="24" y="578" width="212" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
 <text x="130" y="604" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Admins</tspan></text>
 <text x="130" y="621" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">the four of us</tspan></text>
@@ -63,11 +64,11 @@
 <rect x="1344" y="80" width="176" height="96" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
 <text x="1432" y="113" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">tracker</tspan><tspan font-weight="400"> ×2</tspan></text>
 <text x="1432" y="130" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">saves each report</tspan></text>
-<text x="1432" y="147" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">once, finds events</tspan></text>
+<text x="1432" y="147" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">once</tspan></text>
 <rect x="840" y="248" width="192" height="96" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
 <text x="936" y="281" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">watch</tspan><tspan font-weight="400"> ×2</tspan></text>
-<text x="936" y="298" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">map, read API, areas,</tspan></text>
-<text x="936" y="315" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">live or replay view</tspan></text>
+<text x="936" y="298" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">map page</tspan></text>
+<text x="936" y="315" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">and read API</tspan></text>
 <path d="M1332 250 A100.0 10 0 0 1 1532 250 V342 A100.0 10 0 0 1 1332 342 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><path d="M1332 250 A100.0 10 0 0 0 1532 250" fill="none" stroke="#d97706" stroke-width="1.5"/>
 <text x="1432" y="291" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">PostgreSQL</tspan><tspan font-weight="400"> ×2 (CNPG)</tspan></text>
 <text x="1432" y="308" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">sync replication,</tspan></text>
@@ -83,10 +84,9 @@
 <text x="1120" y="629" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">metrics and logs in,</tspan></text>
 <text x="1120" y="646" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">alerts out to Discord</tspan></text>
 <rect x="1258" y="554" width="200" height="112" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
-<text x="1358" y="587" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Load generator</tspan></text>
-<text x="1358" y="604" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">and live bridge</tspan></text>
-<text x="1358" y="621" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">recording + live feed</tspan></text>
-<text x="1358" y="638" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">to the app address</tspan></text>
+<text x="1358" y="595" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Load generator</tspan></text>
+<text x="1358" y="612" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">sends the recording</tspan></text>
+<text x="1358" y="629" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">to the app address</tspan></text>
 <path d="M824 564 A78.0 10 0 0 1 980 564 V656 A78.0 10 0 0 1 824 656 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><path d="M824 564 A78.0 10 0 0 0 980 564" fill="none" stroke="#d97706" stroke-width="1.5"/>
 <text x="902" y="597" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Backups</tspan></text>
 <text x="902" y="614" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">hourly pg_dump,</tspan></text>
