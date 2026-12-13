@@ -77,11 +77,10 @@ Everything here reaches the tenant through a pipeline on main, and a merge reque
 - `scripts/rabbitmq_users.sh` and `scripts/postgres_users.sh`, the vhosts, roles and passwords of RabbitMQ and PostgreSQL, and the Secrets that give the services their addresses
 - `ci/`, the shared build and deploy that every service's pipeline includes, with an example service (#23)
 - `poc/rabbitmq-reboot-test/`, the test that hard-rebooted a machine while RabbitMQ took messages (#21)
-- `docs/access.md` and `docs/deploy.md`, two of the five process documents: how a member gets in, and how a service is deployed and rolled back
+- `docs/access.md`, `docs/deploy.md`, `docs/developer-path.md`, `docs/on-call.md` and `docs/restore.md`, the five process documents: how a member gets in, how a service is deployed and rolled back, how a developer works, who answers an alert, and how a database is put back from a dump
 - `docs/post-mortem.md`: why ingest refused reports for three minutes on 6 December, and what we changed
 - `docs/cost.md`: what the tenant costs, what we use of it, and the right size
 - `scripts/sign-member.sh`, signs a member's certificate for the cluster
 - `WORKLOG.md`, the work log
-- The other three process documents, as the issues add them
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
