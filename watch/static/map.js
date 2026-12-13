@@ -10,8 +10,12 @@ const GIVE_UP_MS = 5000;
 const LATE_AFTER_MS = 10000;
 // With no ships yet the map shows the Gulf of Finland.
 const GULF_OF_FINLAND = [[59.2, 21.5], [60.8, 30.3]];
+// The first view shows the ships in here. A few ships report from far inland in Russia, and
+// fitting them in too would make the Baltic small.
+const BALTIC = L.latLngBounds([[53.5, 9], [66.5, 30.5]]);
 
-const map = L.map("map", { preferCanvas: true }).fitBounds(GULF_OF_FINLAND);
+// Half steps of zoom let the first view come closer than whole steps would.
+const map = L.map("map", { preferCanvas: true, zoomSnap: 0.5 }).fitBounds(GULF_OF_FINLAND);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 18,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -83,7 +87,8 @@ function show(ships) {
     if (ship.time > track.until) { track.line.addLatLng([ship.lat, ship.lon]); track.until = ship.time; }
   }
   if (!placed && seen.size > 0) {
-    map.fitBounds(L.latLngBounds([...seen].map((mmsi) => markers.get(mmsi).getLatLng())), { padding: [20, 20] });
+    const inBaltic = [...seen].map((mmsi) => markers.get(mmsi).getLatLng()).filter((p) => BALTIC.contains(p));
+    map.fitBounds(inBaltic.length ? L.latLngBounds(inBaltic) : BALTIC, { padding: [20, 20] });
     placed = true;
   }
 }
