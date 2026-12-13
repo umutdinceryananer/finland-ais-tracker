@@ -67,7 +67,7 @@ python -m tracker
 
 On startup it applies the SQL files in `migrations/` that the database does not have yet, so the first start makes the tables. Leave it running. `python -m tracker.migrate` applies them and stops. The cluster runs that before each deploy, see [In the cluster](#in-the-cluster).
 
-A message is acknowledged only after the position and the per-ship counter are committed. If PostgreSQL fails, the message is not acknowledged and RabbitMQ delivers it again. The same report a second time does not add a row and does not increase the counter. The key is MMSI, time, latitude and longitude, so two positions for one ship at the same second are both kept. watch reads these column names. `source` says where a report came from, `recording` or `live`.
+A message is acknowledged only after the position and the per-ship counter are committed. If PostgreSQL fails, the message is not acknowledged and RabbitMQ delivers it again. The same report a second time does not add a row and does not increase the counter. The key is MMSI, time, latitude and longitude, so two positions for one ship at the same second are both kept. watch reads these column names. `source` says where a report came from, `recording` or `live`. `nav_status` is what the ship says it is doing, as AIS numbers it: 0 is under way, 1 at anchor, 5 moored. It is empty for reports saved before the column came, and for a number that AIS does not have.
 
 Send the same report twice. Start tracker first, so the exchange exists, then publish this JSON twice to the exchange `ais.reports` with routing key `report`. The management UI is at http://localhost:15672 (guest / guest).
 

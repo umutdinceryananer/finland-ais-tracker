@@ -51,7 +51,7 @@ def test_parse_keeps_the_optional_fields():
     report = parse_report(json.dumps(SAMPLE).encode())
     assert report["mmsi"] == SAMPLE["mmsi"]
     assert report["heading"] == 511
-    assert "navStat" not in report
+    assert "nav_status" not in report
 
 
 def test_parse_keeps_a_known_source_and_never_drops_a_report_for_another():
@@ -60,6 +60,16 @@ def test_parse_keeps_a_known_source_and_never_drops_a_report_for_another():
         report = parse_report(json.dumps({**SAMPLE, "source": source}).encode())
         assert report["mmsi"] == SAMPLE["mmsi"]
         assert "source" not in report
+
+
+def test_parse_keeps_the_ships_status_and_never_drops_a_report_for_a_wrong_one():
+    for status in (0, 1, 5, 15):
+        report = parse_report(json.dumps({**SAMPLE, "navStat": status}).encode())
+        assert report["nav_status"] == status
+    for status in (None, -1, 16, True, 1.5, "1", [1]):
+        report = parse_report(json.dumps({**SAMPLE, "navStat": status}).encode())
+        assert report["mmsi"] == SAMPLE["mmsi"]
+        assert "nav_status" not in report
 
 
 def test_parse_rejects_a_report_without_a_position():

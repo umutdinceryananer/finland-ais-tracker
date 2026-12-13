@@ -23,8 +23,8 @@ SOURCES = ("recording", "live")
 MIGRATION_LOCK_TIMEOUT = "5s"
 
 INSERT_POSITION = """
-INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading, source)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading, source, nav_status)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT DO NOTHING
 RETURNING 1
 """
@@ -82,6 +82,9 @@ def parse_report(body: bytes) -> dict:
     # A source that tracker does not know is no reason to lose the position.
     if data.get("source") in SOURCES:
         report["source"] = data["source"]
+    # Nor is a status that AIS does not have. type() and not isinstance(), because True is an int.
+    if type(data.get("navStat")) is int and 0 <= data["navStat"] <= 15:
+        report["nav_status"] = data["navStat"]
     return report
 
 
@@ -149,6 +152,7 @@ async def save_report(conn: asyncpg.Connection, report: dict) -> bool:
             report.get("cog"),
             report.get("heading"),
             report.get("source"),
+            report.get("nav_status"),
         )
         if inserted:
             await conn.execute(INSERT_COUNT, report["mmsi"])

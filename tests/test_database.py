@@ -177,6 +177,30 @@ def test_the_source_is_saved_and_the_version_before_still_saves_without_it():
 
 
 @needs_postgres
+def test_the_ships_status_is_saved_and_the_version_before_still_saves_without_it():
+    report = {"mmsi": 230123466, "time": 1730800005, "lat": 59.95, "lon": 24.9, "navStat": 5}
+
+    async def run():
+        await _saved([report])
+        conn = await asyncpg.connect(database_url())
+        try:
+            await conn.execute(
+                "INSERT INTO positions (mmsi, time, lat, lon, sog, cog, heading, source)"
+                " VALUES ($1, $2, 59.96, 24.9, 11.2, 90.5, 511, 'live')",
+                report["mmsi"],
+                report["time"] + 1,
+            )
+            rows = await conn.fetch(
+                "SELECT nav_status FROM positions WHERE mmsi = $1 ORDER BY time", report["mmsi"]
+            )
+        finally:
+            await conn.close()
+        return [row["nav_status"] for row in rows]
+
+    assert asyncio.run(run()) == [5, None]
+
+
+@needs_postgres
 def test_a_report_with_a_request_id_is_logged_with_it(caplog):
     report = {"mmsi": 230123465, "time": 1730800004, "lat": 59.95, "lon": 24.9}
 
