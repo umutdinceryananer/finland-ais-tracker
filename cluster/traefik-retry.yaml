@@ -15,7 +15,7 @@
 # Five tries, not three (#38). With two pods of a service, one of them on a machine that is down,
 # each try picks the dead one half of the time, so 1 request in 8 failed all three tries: in the
 # reboot under load on 7 December senders got 77 answers 504. With five tries it is 1 in 32, and
-# such a request takes at most 4 s more.
+# such a request takes at most 4 s more. The same reboot on 12 December gave 20 answers 504.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:

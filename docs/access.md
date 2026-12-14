@@ -8,7 +8,7 @@ Every member is a Maintainer in the five repos (#14). A Maintainer adds a new me
 
 ## Tenant and SSH
 
-Only the bastion takes SSH from outside, on 193.40.156.144, and only from the addresses in `terraform/access.tf` (#6). p. 7 allows TalTech, the VPN and the members' homes. The k3s machines are reached through the bastion. Everyone logs in as `ubuntu`, each with their own key. Umut and Nastya since 29 November, Nikolai and Barış since 4 December, each with a key from their GitLab profile; Nikolai's is the one there that has not expired. Nikolai and Barış come in from the campus network, which `admin.umut` already allows, until they send their home addresses.
+Only the bastion takes SSH from outside, on 193.40.156.144, and only from the addresses in `terraform/access.tf` (#6). p. 7 allows TalTech, the VPN and the members' homes. The k3s machines are reached through the bastion. Everyone logs in as `ubuntu`, each with their own key. Umut and Nastya since 29 November, Nikolai and Barış since 4 December, each with a key from their GitLab profile; Nikolai's is the one there that has not expired. Nikolai's home address is open since 7 December, and the address of Barış's eduroam since 12 December.
 
 The machines take the keys in `terraform/ssh-keys/` only when they are made. They ignore later cloud-init changes on purpose, so that a change never rebuilds a machine. So adding a member takes three steps:
 
@@ -29,13 +29,13 @@ To take a member away, remove their key from the four machines the same way, wit
 del="grep -vxF '$key' ~/.ssh/authorized_keys > /tmp/keys; cat /tmp/keys > ~/.ssh/authorized_keys; rm /tmp/keys"
 ```
 
-The ETAIS project itself takes new members through an organization owner, a project manager or a principal investigator (`docs/decisions.md`, Open items).
+The ETAIS project itself takes new members through an organization owner, a project manager or a principal investigator. All four of us are in it as project administrators.
 
 ## Cluster
 
 Every member has their own certificate for the cluster API. The API is not open to the internet: a member reaches it through an SSH tunnel to the bastion, so the new member needs SSH to the bastion first. The certificate only says who the member is. What they may do comes from the list in `cluster/members.yaml`, so taking a name off that list takes the rights away at once, even though the certificate stays valid until 31 December 2026.
 
-Set up on 29 November (#20). Umut signed his own certificate as root on k3s-1. When another member does steps 3 and 4 for the next member, two members will have done this access change. On 4 December all four members were put on `cluster/members.yaml`. A name on the list gives nothing until its member has a signed certificate.
+Set up on 29 November (#20). Umut signed his own certificate as root on k3s-1, Nastya signed hers on 6 December, and Umut signed Barış's on 12 December, so two members have done this access change. All four members are on `cluster/members.yaml` since 4 December. A name on the list gives nothing until its member has a signed certificate.
 
 ### The new member
 

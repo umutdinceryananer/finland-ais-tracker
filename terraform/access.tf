@@ -11,7 +11,8 @@ locals {
     # then 193.40.250.230), so his rules take the whole block that RIPE lists for the main campus.
     nastya  = "203.0.113.11/32" # at home
     nikolai = "203.0.113.10/32" # at home
-    # eduroam, which goes out through this address and not through one of TalTech's blocks.
+    # eduroam in the student village. It goes out through this address (TALTECH-DORM in RIPE),
+    # which is not in local.taltech below, so SSH works from there and the app does not.
     baris = "193.40.148.244/32"
   }
   ssh  = { direction = "ingress", ethertype = "IPv4", protocol = "tcp", from_port = 22, to_port = 22, description = "SSH" }
