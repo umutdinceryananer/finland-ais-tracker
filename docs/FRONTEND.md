@@ -82,5 +82,5 @@ The map must name its tile source (OpenStreetMap) and the data source: Fintraffi
 
 ## Gaps and unknowns
 - Events and watch areas: TODO(unknown), no API yet.
-- The Leaflet map page is in review (watch!4); `main` still has the stand-in list page until it is merged.
+- The Leaflet map page is in production since 14 December (watch `v1.1.0`). The signs for ships at anchor or in port (watch!8) are on staging.
 - Access from outside TalTech's network: TODO(unknown), currently blocked by the security group.
