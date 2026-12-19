@@ -2,11 +2,11 @@
 
 The tables are tracker's (its migrations/). watch reads these columns and nothing else:
 
-    positions    mmsi, time, lat, lon, sog, cog, heading
+    positions    mmsi, time, lat, lon, sog, cog, heading, nav_status
     ship_counts  mmsi
 
 tracker may add tables and columns freely. Renaming or dropping one of these needs a watch that
-no longer reads it first.
+no longer reads it first. A new one that watch reads needs a tracker with its migration first.
 """
 
 import asyncio
@@ -20,10 +20,10 @@ log = logging.getLogger("watch.store")
 # of positions starts with (mmsi, time), so this is one short index lookup for each ship and
 # never reads the whole table.
 LATEST = """
-SELECT p.mmsi, p.time, p.lat, p.lon, p.sog, p.cog, p.heading
+SELECT p.mmsi, p.time, p.lat, p.lon, p.sog, p.cog, p.heading, p.nav_status
 FROM ship_counts s
 CROSS JOIN LATERAL (
-    SELECT mmsi, time, lat, lon, sog, cog, heading
+    SELECT mmsi, time, lat, lon, sog, cog, heading, nav_status
     FROM positions
     WHERE mmsi = s.mmsi
     ORDER BY time DESC, lat DESC, lon DESC
@@ -112,7 +112,7 @@ class Database:
 
 
 def _ship(row) -> dict:
-    return {"mmsi": row["mmsi"], **_position(row)}
+    return {"mmsi": row["mmsi"], **_position(row), "nav_status": row["nav_status"]}
 
 
 def _position(row) -> dict:

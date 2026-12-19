@@ -32,8 +32,19 @@ async def test_a_track_ends_at_the_latest_position(clock):
     assert [each["time"] for each in track] == list(range(clock - 600, clock + 1, 10))
     for each in track:
         Position.model_validate(each)
-    assert {"mmsi": latest["mmsi"], **track[-1]} == latest
+    assert {"mmsi": latest["mmsi"], **track[-1], "nav_status": 0} == latest
     assert track[0] != {**track[-1], "time": track[0]["time"]}  # the ship has moved
+
+
+async def test_some_ships_lie_still_at_anchor_or_moored(clock):
+    store = demo.DemoStore()
+    ships = await store.latest()
+    assert [sum(each["nav_status"] == status for each in ships) for status in (1, 5)] == [10, 10]
+    for each in ships:
+        assert (each["sog"] == 0) == (each["nav_status"] in (1, 5))
+    still = next(each for each in ships if each["nav_status"] == 1)
+    track = await store.track(still["mmsi"], 10, 5000)
+    assert len({(each["lat"], each["lon"]) for each in track}) == 1
 
 
 async def test_a_track_is_never_longer_than_asked(clock):
