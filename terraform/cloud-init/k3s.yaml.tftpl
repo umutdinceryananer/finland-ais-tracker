@@ -22,6 +22,8 @@ write_files:
 %{ for san in tls_sans ~}
         - ${san}
 %{ endfor ~}
+      # Secrets are encrypted in etcd with AES-CBC (docs/decisions.md, Secrets at rest).
+      secrets-encryption: true
 
 runcmd:
   # The install script from the same release tag as the binary, so both stay the same.
