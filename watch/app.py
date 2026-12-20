@@ -72,6 +72,12 @@ class Track(BaseModel):
     positions: list[Position]
 
 
+class Problem(BaseModel):
+    """The body of a 503, as FastAPI writes it for an HTTPException."""
+
+    detail: str
+
+
 class Observe:
     """Gives every request an id, counts it and writes one log line for it.
 
@@ -185,7 +191,13 @@ def create_app(
     app.state.metrics = metrics
     app.add_middleware(Observe, metrics=metrics)
 
-    @app.get("/v1/positions", response_model=Positions)
+    # Every answer that a route can give is in the schema, so a client knows all of them.
+    # tests/test_contract.py checks that against the app.
+    @app.get(
+        "/v1/positions",
+        response_model=Positions,
+        responses={503: {"model": Problem, "description": "The positions are not read yet: ask again in a second"}},
+    )
     async def positions(request: Request) -> Response:
         """The latest position of every ship, as watch read them at `read_at`."""
         answer = snapshot.answer
@@ -197,7 +209,11 @@ def create_app(
             return Response(answer.gzipped, media_type="application/json", headers=headers)
         return Response(answer.body, media_type="application/json", headers=headers)
 
-    @app.get("/v1/ships/{mmsi}/track", response_model=Track)
+    @app.get(
+        "/v1/ships/{mmsi}/track",
+        response_model=Track,
+        responses={503: {"model": Problem, "description": "The database gave no answer: ask again in a second"}},
+    )
     async def track(
         mmsi: Annotated[int, Path(ge=1, le=999_999_999)],
         minutes: Annotated[int, Query(ge=1, le=1440)] = 60,

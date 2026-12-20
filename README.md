@@ -172,6 +172,8 @@ pytest
 
 The first line runs in the tracker repo. The pipeline runs all tests on every push, with a PostgreSQL of its own.
 
+`tests/test_contract.py` checks the API against its OpenAPI schema with Schemathesis (infra #51). FastAPI writes the schema from the models in `watch/app.py`; with watch running it is at http://localhost:8080/openapi.json. Schemathesis makes up a few hundred requests from it and checks every answer: no 5xx, only status codes that the schema names, and a body in the schema's shape. So a new answer of the API goes into the schema too (`responses=` on the route), or this test fails.
+
 ## In the cluster
 
 watch is built and deployed by the shared pipeline of [infra `ci/`](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/tree/main/ci): a merge to main deploys to staging, and a tag that starts with `v` deploys that commit to production ([deploy.md](https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/docs/deploy.md)). `deploy/` holds what is deployed. Staging runs one pod. Production runs two pods on two different machines, so that one machine can be hard-rebooted.
