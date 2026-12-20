@@ -35,3 +35,9 @@ class Report(BaseModel):
 class Accepted(BaseModel):
     status: str = "accepted"
     id: str
+
+
+class Problem(BaseModel):
+    """The body of a 400 or a 503, as FastAPI writes it for an HTTPException."""
+
+    detail: str

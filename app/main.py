@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 
 from .broker import PublishError, Publisher
 from .metrics import Metrics
-from .models import Accepted, Report
+from .models import Accepted, Problem, Report
 
 metrics = Metrics()
 
@@ -60,12 +60,25 @@ async def healthz():
     return {"status": "ok"}
 
 
-@app.post("/v1/reports", response_model=Accepted, status_code=202)
+# Every answer that the route can give is in the schema, so a client knows all of them.
+# tests/test_contract.py checks that against the app.
+@app.post(
+    "/v1/reports",
+    response_model=Accepted,
+    status_code=202,
+    responses={
+        400: {"model": Problem, "description": "X-Request-Id has other characters, or more than 64"},
+        503: {"model": Problem, "description": "The queue did not confirm the report: send it again"},
+    },
+)
 async def post_report(
     report: Report,
     response: Response,
     publisher: Publisher = Depends(get_publisher),
-    x_request_id: str | None = Header(default=None),
+    # The pattern only goes into the schema. The check below still answers 400, as before.
+    x_request_id: str | None = Header(
+        default=None, json_schema_extra={"pattern": f"^{REQUEST_ID.pattern}$"}
+    ),
 ):
     if x_request_id is not None and not REQUEST_ID.fullmatch(x_request_id):
         raise HTTPException(
