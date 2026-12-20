@@ -84,6 +84,7 @@ Everything here reaches the tenant through a pipeline on main, and a merge reque
 - `docs/access.md`, `docs/deploy.md`, `docs/developer-path.md`, `docs/on-call.md` and `docs/restore.md`, the five process documents: how a member gets in, how a service is deployed and rolled back, how a developer works, who answers an alert, and how a database is put back from a dump
 - `docs/post-mortem.md`: why ingest refused reports for three minutes on 6 December, and what we changed
 - `docs/cost.md`: what the tenant costs, what we use of it, and the right size
+- `docs/FRONTEND.md`: what watch's map page reads from the API and how often, for whoever changes the page
 - `scripts/sign-member.sh`, signs a member's certificate for the cluster
 - `WORKLOG.md`, the work log
 
