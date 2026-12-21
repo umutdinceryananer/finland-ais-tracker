@@ -1,9 +1,10 @@
 # Watches the bastion from the cluster (decisions.md, Bastion as a single point). Prometheus and
 # Alertmanager run on the bastion, so when the bastion goes down, nothing there can tell Discord.
-# This pod asks both every 30 s on the tenant's internal network, the way Alloy reaches Prometheus
+# This pod asks Prometheus every 30 s on the tenant's internal network, the way Alloy reaches it
 # (monitoring.yaml). After 2 minutes without an answer it posts once to Discord, and once more when
-# both answer again. A reboot of the bastion, about 22 s, or a restart of its monitoring by
-# bastion/monitoring/setup.sh, stays below that.
+# it answers again. Only Prometheus: Alertmanager listens on the bastion's localhost alone, and on
+# 21 December this pod, asking it too, posted a false alarm. A reboot of the bastion, about 22 s,
+# or a restart of its monitoring by bastion/monitoring/setup.sh, stays below 2 minutes.
 #
 # A Deployment and not a CronJob: one long-running loop remembers that it has told Discord, so a
 # bastion that stays down gives one message, not one a minute.
@@ -33,21 +34,18 @@ data:
     }
 
     while true; do
-      down=""
-      curl -fs -m 5 -o /dev/null "http://$BASTION:9090/-/ready" || down="Prometheus"
-      curl -fs -m 5 -o /dev/null "http://$BASTION:9093/-/ready" || down="${down:+$down and }Alertmanager"
-      if [ -n "$down" ]; then
+      if ! curl -fs -m 5 -o /dev/null "http://$BASTION:9090/-/ready"; then
         misses=$((misses + 1))
-        echo "$(date -u +%H:%M:%S) $down on the bastion did not answer, $misses time(s) in a row"
+        echo "$(date -u +%H:%M:%S) Prometheus on the bastion did not answer, $misses time(s) in a row"
         if [ "$misses" -ge 4 ] && [ "$told" = 0 ]; then
-          post "The bastion's $down has not answered the cluster for 2 minutes. Until it is back, no alert reaches Discord, and if the bastion itself is down, so are the dashboards, backups, deploys, the watcher and the live feed. The app itself keeps running. (bastion-watch in the cluster)"
+          post "The bastion's Prometheus has not answered the cluster for 2 minutes. Until it is back, no alert reaches Discord, and if the bastion itself is down, so are the dashboards, backups, deploys, the watcher and the live feed. The app itself keeps running. (bastion-watch in the cluster)"
           told=1
         fi
       else
         if [ "$told" = 1 ]; then
-          post "The bastion's Prometheus and Alertmanager answer the cluster again. (bastion-watch in the cluster)"
+          post "The bastion's Prometheus answers the cluster again. (bastion-watch in the cluster)"
         fi
-        [ "$misses" -gt 0 ] && echo "$(date -u +%H:%M:%S) both answer again"
+        [ "$misses" -gt 0 ] && echo "$(date -u +%H:%M:%S) Prometheus answers again"
         misses=0
         told=0
       fi
