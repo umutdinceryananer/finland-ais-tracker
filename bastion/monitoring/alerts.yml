@@ -201,3 +201,17 @@ groups:
           summary: "{{ $labels.name }} on the bastion failed"
           description: >-
             journalctl -u {{ $labels.name }} on the bastion says why.
+
+      # The live bridge (loadgen live) writes when ingest last accepted a live report, every 15 s.
+      # The file stays when the bridge crashes, so this also fires for a bridge that keeps
+      # restarting. A bridge stopped on purpose takes its file away, and nothing fires.
+      - alert: LiveFeedStopped
+        expr: time() - live_bridge_last_accepted_timestamp_seconds > 300
+        labels:
+          severity: warning
+        annotations:
+          summary: "No live report has reached {{ $labels.namespace }} for {{ $value | humanizeDuration }}"
+          description: >-
+            The map of {{ $labels.namespace }} stops moving. journalctl -u live-bridge@{{ $labels.namespace }}
+            on the bastion says whether Digitraffic or ingest is the problem (loadgen README, The live
+            feed). If ReportsNotAccepted fires too, start there.
