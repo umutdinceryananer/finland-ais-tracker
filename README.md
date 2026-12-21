@@ -8,7 +8,7 @@ The Ship Tracker is the ITI8801 Cloud Architectures and DevOps team project of t
 
 Large ships carry a radio that keeps sending their ID, position and speed. This system is called AIS. Coast stations pick up these messages, and Finland publishes them for free through [Digitraffic](https://digitraffic.fi/en/marine-traffic).
 
-The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. For now the reports come from a recording. The live feed, and marks for ships that go silent or move slowly inside a watch area, are planned but not built yet.
+The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. The reports come from the live feed, through `loadgen live`, and from a recording, which the load generator replays at a stated rate. Marks for ships that go silent or move slowly inside a watch area are planned but not built yet.
 
 The app itself stays small. The course points come from keeping it running under load, through deploys, and while its machines are hard-rebooted.
 
