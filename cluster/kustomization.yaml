@@ -19,3 +19,4 @@ resources:
   - cert-manager.yaml
   - cnpg.yaml
   - monitoring.yaml
+  - bastion-watch.yaml
