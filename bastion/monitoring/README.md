@@ -76,6 +76,7 @@ The test report is always the same one, so tracker saves it once. On the map it 
 | PostgresInstanceDown | Fewer than 2 PostgreSQL instances have answered for 3 minutes | Writes wait meanwhile, and the reports wait in RabbitMQ |
 | BackupLate, BackupNeverRan | The last hourly dump is over 2 hours old, or never reported | `journalctl -u pg-backup` on the bastion (`bastion/backup/README.md`) |
 | BastionServiceDown, BastionServiceFailed | A service on the bastion is not running for 2 minutes, or failed | `systemctl status <service>` on the bastion |
+| LiveFeedStopped | No live report has been accepted for 5 minutes, in staging or production, also when the bridge crashed | `journalctl -u live-bridge@<namespace>` on the bastion. "NOT connected" points at Digitraffic, "given up" or retries at ingest (loadgen README, The live feed) |
 
 ## Install and update
 
