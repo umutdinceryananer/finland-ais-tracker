@@ -8,7 +8,7 @@ The Ship Tracker is the ITI8801 Cloud Architectures and DevOps team project of t
 
 Large ships carry a radio that keeps sending their ID, position and speed. This system is called AIS. Coast stations pick up these messages, and Finland publishes them for free through [Digitraffic](https://digitraffic.fi/en/marine-traffic).
 
-The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. For now the reports come from a recording. The live feed, and marks for ships that go silent or move slowly inside a watch area, are planned but not built yet.
+The Ship Tracker takes in these position reports, saves each one once and shows every ship on a live map of the Baltic Sea. The reports come from the live feed, through `loadgen live`, and from a recording, which the load generator replays at a stated rate. Marks for ships that go silent or move slowly inside a watch area are planned but not built yet.
 
 The app itself stays small. The course points come from keeping it running under load, through deploys, and while its machines are hard-rebooted.
 
@@ -169,8 +169,25 @@ pytest
 
 The tests fake ingest and watch with httpx, so they need no running services. Only the tests of the two queries of `loadgen check` need a PostgreSQL. Without one they are skipped. They look for the PostgreSQL of tracker's `docker-compose.yml` on `localhost:5433`, or for the one in `TEST_DATABASE_URL`, and work in a schema of their own that they drop again. The pipeline runs them on every push, with a PostgreSQL of its own.
 
-## Not yet
+## The live feed
 
-The bridge that forwards the live Digitraffic feed.
+`loadgen live` forwards the live Digitraffic feed to ingest. It subscribes to `vessels-v2/+/location` over MQTT on WebSockets, as `poc/ais-probe` in the infra repo did for the recording, and posts each message as it came, plus the `mmsi` from the topic and `"source": "live"`.
+
+- A report without a 2xx answer is sent again, as in the replay, but for 5 minutes at most (`--give-up`): the feed does not wait. While ingest does not keep up, up to 10,000 reports wait (`--max-waiting`), and then the oldest one is left for each new one. Both are counted, as `given up` and `dropped`.
+- It prints a line a minute: connected or not, and how many reports were received, accepted, rejected, sent again, given up and dropped.
+- Every 15 s it writes to `--metrics` when ingest last accepted a report, for node_exporter's textfile collector. The alert LiveFeedStopped (infra `bastion/monitoring/alerts.yml`) fires when that is more than 5 minutes ago. The file stays when the bridge crashes, so the alert fires then too. A bridge stopped on purpose takes its file away.
+
+On the bastion it runs as the service `live-bridge@<namespace>`, which `deploy/setup-bastion.sh` installs, with the address in `/etc/live-bridge/<namespace>.env`:
+
+```
+sudo systemctl enable --now live-bridge@production
+journalctl -u live-bridge@production -f
+```
+
+A new release does not reach a running bridge by itself: after a merge, once the job `install` is done, `sudo systemctl restart live-bridge@production`.
+
+Tried on 21 December from the bastion against staging (infra #52): 2,299 reports in 75 s, about 30 a second, from 377 ships, all accepted at the first try, and all in staging's database with `source` = `live` and the ship's status.
+
+The live feed and the replay send the same ships. Both at once give a ship two positions that take turns on the map, because the replay moves the recording to now. During a load test next to the live feed, run the replay with `--original-time`: its reports then have the times of 5 November and do not hide the live position.
 
 Source: Fintraffic / digitraffic.fi, license CC 4.0 BY
