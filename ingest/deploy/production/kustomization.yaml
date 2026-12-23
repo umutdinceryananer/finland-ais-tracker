@@ -1,0 +1,33 @@
+# production: two pods on two different machines, on ships.yananer.dev. While one machine is
+# down, the other pod takes the reports.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: Deployment
+      name: ingest
+    patch: |-
+      - op: add
+        path: /spec/replicas
+        value: 2
+      - op: add
+        path: /spec/template/spec/topologySpreadConstraints
+        value:
+          - maxSkew: 1
+            topologyKey: kubernetes.io/hostname
+            whenUnsatisfiable: DoNotSchedule
+            # A machine that is down does not count, so a deploy during that time still finds room
+            # for the new pod on the other two.
+            nodeTaintsPolicy: Honor
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: ingest
+  - target:
+      kind: Ingress
+      name: ingest
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: ships.yananer.dev

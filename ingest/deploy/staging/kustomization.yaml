@@ -1,0 +1,20 @@
+# staging: one pod, on staging.ships.yananer.dev.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target:
+      kind: Deployment
+      name: ingest
+    patch: |-
+      - op: add
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: Ingress
+      name: ingest
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: staging.ships.yananer.dev

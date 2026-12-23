@@ -1,0 +1,14 @@
+# ingest's pipeline: its own tests, then the shared build and deploy (infra #23, ci/README.md).
+# A merge to main deploys to staging, a tag v* deploys that commit to production.
+include:
+  - project: umutya/iti8801-rebased-infra
+    ref: main
+    file: ci/service.yml
+
+test:
+  stage: test
+  image: python:3.13-slim
+  # The tests put a stand-in in RabbitMQ's place, so the job needs nothing next to it.
+  script:
+    - pip install --quiet -r requirements-dev.txt
+    - pytest
