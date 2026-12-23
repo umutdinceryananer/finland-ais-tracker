@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tracker
+  labels:
+    app.kubernetes.io/name: tracker
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tracker
+  # tracker answers no requests, so Kubernetes cannot ask it whether it is well. Instead tracker
+  # writes the file READY_FILE once it reads the queue, and touches it every 10 s. A new pod
+  # counts only after that file has been there for 15 s. A pod that cannot reach RabbitMQ or
+  # PostgreSQL, or that stops right after its start, as with a wrong password, never gets that
+  # far, and the deploy then puts the version before back. One that hangs leaves the file to
+  # grow old, and the liveness probe restarts it.
+  minReadySeconds: 15
+  # A new pod starts first, and an old one stops only when the new one counts. Two versions
+  # reading the queue at once is fine: a report that reaches both is saved once.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: tracker
+    spec:
+      # tracker does not use the Kubernetes API, so its pods get no token for it.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tracker
+          image: app
+          # The monitoring's agent reads /metrics on every port with this name (infra #34).
+          # It has no Service, so nothing outside the cluster reaches it. The image sets
+          # METRICS_PORT=9090.
+          ports:
+            - name: metrics
+              containerPort: 9090
+          # RABBITMQ_URL: the namespace's own RabbitMQ vhost (infra #21). DATABASE_URL: the
+          # namespace's database through pg-rw, the primary, as the role that owns it
+          # (infra #22). One pod opens at most 5 connections (DB_POOL_SIZE) of the 50 that the
+          # database allows in all.
+          envFrom:
+            - secretRef:
+                name: rabbitmq
+            - secretRef:
+                name: postgres-tracker
+          env:
+            - name: READY_FILE
+              value: /run/tracker/ready
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/run/tracker/ready"]
+            periodSeconds: 5
+          # The file is touched every 10 s. This fails once it is older than a minute, and after
+          # three failures Kubernetes restarts the container.
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "find /run/tracker/ready -mmin -1 | grep -q ."]
+            initialDelaySeconds: 60
+            periodSeconds: 10
+          # tracker holds at most 50 reports at a time (PREFETCH). In the run of infra #28, 50
+          # reports a second over two pods, a pod used 29 MiB and at most 0.12 CPU (infra
+          # docs/decisions.md, Memory estimate).
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              memory: 192Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: run
+              mountPath: /run/tracker
+      volumes:
+        # The only place tracker writes to, for READY_FILE, as the rest of its file system is
+        # read-only.
+        - name: run
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Mi
