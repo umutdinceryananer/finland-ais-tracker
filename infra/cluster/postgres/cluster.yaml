@@ -1,0 +1,48 @@
+# The database of the positions (issue #22): a primary and a synchronous standby on two different
+# machines, each on its own machine's disk through local-path. With dataDurability: required, a
+# write returns only when the standby has it too, so a failover loses no write that was confirmed.
+# While either instance is away, writes wait, and the reports wait in RabbitMQ (docs/decisions.md,
+# Database).
+#
+# The operator makes the Services pg-rw (the primary), pg-ro (the standby) and pg-r (either).
+# tracker writes through pg-rw. watch reads through pg-r, which still answers while either
+# instance is away. The roles and databases are in roles.yaml and databases.yaml, and
+# scripts/postgres_users.sh makes their passwords and the services' Secrets. The operator also
+# makes a database app with a role app when it starts the cluster; nothing uses them.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: pg
+  namespace: data
+spec:
+  instances: 2
+  # The version that CloudNativePG 1.30.2 picks by itself, pinned so that it changes only here.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-system-trixie
+  storage:
+    storageClass: local-path
+    size: 5Gi
+  # One instance per machine. An instance whose machine is down waits for it, because its disk is
+  # there; the other one takes over.
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+  # The memory alarm of PostgreSQL is the kernel's OOM killer, so the request is the limit, and
+  # the settings below stay well inside it.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 512Mi
+  postgresql:
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+    parameters:
+      shared_buffers: 128MB
+      effective_cache_size: 384MB
+      work_mem: 4MB
+      maintenance_work_mem: 32MB
+      max_connections: "50"

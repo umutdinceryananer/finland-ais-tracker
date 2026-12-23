@@ -1,0 +1,8 @@
+# What staging and production share. The image is called "app" here; the deploy job puts in the
+# image of the commit it deploys.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml

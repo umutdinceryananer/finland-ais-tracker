@@ -1,0 +1,57 @@
+# The services' roles (issue #22), one pair for each environment. tracker owns its database and
+# runs the migrations. watch may only read: pg_read_all_data lets it read every table, and
+# scripts/postgres_users.sh lets each role connect only to its own environment's database. The
+# passwords are the Secrets pg-<service>-<environment>, which that script makes from CI variables.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: tracker-production
+  namespace: data
+spec:
+  cluster:
+    name: pg
+  name: tracker_production
+  login: true
+  passwordSecret:
+    name: pg-tracker-production
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: watch-production
+  namespace: data
+spec:
+  cluster:
+    name: pg
+  name: watch_production
+  login: true
+  inRoles: [pg_read_all_data]
+  passwordSecret:
+    name: pg-watch-production
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: tracker-staging
+  namespace: data
+spec:
+  cluster:
+    name: pg
+  name: tracker_staging
+  login: true
+  passwordSecret:
+    name: pg-tracker-staging
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: watch-staging
+  namespace: data
+spec:
+  cluster:
+    name: pg
+  name: watch_staging
+  login: true
+  inRoles: [pg_read_all_data]
+  passwordSecret:
+    name: pg-watch-staging

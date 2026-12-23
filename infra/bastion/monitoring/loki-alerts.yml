@@ -1,0 +1,17 @@
+# The alert that comes from the logs and not from a metric (issue #36). Loki's ruler checks it every
+# minute and sends it to the same Alertmanager as Prometheus (loki.yml). README.md lists it with the
+# others.
+groups:
+  - name: logs
+    rules:
+      # ingest checks every report before it accepts it, so tracker should never write this line
+      # (handle_message in tracker/consumer.py).
+      - alert: AcceptedReportDropped
+        expr: sum by (namespace) (count_over_time({app="tracker"} |= "dropping invalid report" [5m])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "tracker dropped a report in {{ $labels.namespace }}"
+          description: >-
+            tracker could not read a report that ingest had accepted, so that report is lost. The line
+            "dropping invalid report" in tracker's log says what was wrong with it.

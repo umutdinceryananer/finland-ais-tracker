@@ -1,0 +1,22 @@
+[Unit]
+Description=node_exporter for the bastion itself (issue #31)
+Documentation=https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/bastion/monitoring/README.md
+
+[Service]
+User=node_exporter
+Group=node_exporter
+# The systemd collector reports the bastion's own services, so an alert fires when one of them
+# stops. The textfile directory holds what other services report, such as pg-backup's last success.
+ExecStart=/usr/local/bin/node_exporter --web.listen-address=127.0.0.1:9100 \
+  --collector.systemd \
+  --collector.systemd.unit-include=(watcher|pg-backup|waldur-keepalive|prometheus|alertmanager|loki|grafana-server|blackbox_exporter|gitlab-runner|live-bridge@[a-z]+)[.]service \
+  --collector.textfile.directory=/var/lib/node_exporter/textfile
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

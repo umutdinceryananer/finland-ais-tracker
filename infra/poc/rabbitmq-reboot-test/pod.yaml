@@ -1,0 +1,36 @@
+# The test pod for reboot_test.py (issue #21), in staging with staging's RabbitMQ user. Put it
+# on a machine that is not rebooted: set nodeName before you apply it. See README.md.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: rabbitmq-reboot-test
+  namespace: staging
+spec:
+  nodeName: k3s-2
+  restartPolicy: Never
+  containers:
+    - name: test
+      image: python:3.13-slim
+      command: ["sh", "-c", "pip install --quiet --root-user-action=ignore pika==1.3.2 && python /test/reboot_test.py"]
+      envFrom:
+        - secretRef:
+            name: rabbitmq
+      env:
+        - name: DURATION
+          value: "300"
+        # The queue's leader goes to rabbitmq-server-0. Reboot that pod's machine.
+        - name: LEADER_HOST
+          value: rabbitmq-server-0.rabbitmq-nodes.data.svc
+      resources:
+        requests:
+          cpu: 100m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      volumeMounts:
+        - name: test
+          mountPath: /test
+  volumes:
+    - name: test
+      configMap:
+        name: rabbitmq-reboot-test

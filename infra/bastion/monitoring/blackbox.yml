@@ -1,0 +1,45 @@
+# blackbox_exporter on the bastion (issue #31): how Prometheus asks the app address and each
+# machine's Traefik (prometheus.yml).
+modules:
+  # The app address answers: TLS with a valid certificate for ships.yananer.dev, then an HTTP status
+  # that Traefik or a service gives on purpose. 404 is what Traefik says while no Ingress serves
+  # the path. A 5xx, a timeout or a bad certificate counts as no answer.
+  https_answers:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      valid_status_codes: [200, 204, 301, 302, 304, 400, 401, 403, 404, 405]
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+
+  # A report is accepted: a test report goes the whole way of a ship's report, through the app
+  # address, Traefik, ingest and RabbitMQ, and only a 202 within a second counts (#36). It is always
+  # the same report, so tracker saves it once. The MMSI is one of a buoy (99), not of a ship.
+  report_accepted:
+    prober: http
+    timeout: 1s
+    http:
+      method: POST
+      headers:
+        Content-Type: application/json
+      body: '{"mmsi": 992769999, "source": "live", "time": 1796601600, "lat": 59.5, "lon": 24.75}'
+      valid_status_codes: [202]
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+      ip_protocol_fallback: false
+
+  # One machine's Traefik answers: the TLS name ships.yananer.dev and a request without a Host
+  # header, which Traefik answers itself with 400, the same check the watcher makes.
+  traefik_answers:
+    prober: tcp
+    timeout: 3s
+    tcp:
+      preferred_ip_protocol: ip4
+      tls: true
+      tls_config:
+        server_name: ships.yananer.dev
+      query_response:
+        - send: "GET / HTTP/1.1\r\nConnection: close\r\n\r\n"
+        - expect: "^HTTP/1\\.[01] "

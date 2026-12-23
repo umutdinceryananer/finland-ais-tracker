@@ -1,0 +1,106 @@
+# Watches the bastion from the cluster (decisions.md, Bastion as a single point). Prometheus and
+# Alertmanager run on the bastion, so when the bastion goes down, nothing there can tell Discord.
+# This pod asks Prometheus every 30 s on the tenant's internal network, the way Alloy reaches it
+# (monitoring.yaml). After 2 minutes without an answer it posts once to Discord, and once more when
+# it answers again. Only Prometheus: Alertmanager listens on the bastion's localhost alone, and on
+# 21 December this pod, asking it too, posted a false alarm. A reboot of the bastion, about 22 s,
+# or a restart of its monitoring by bastion/monitoring/setup.sh, stays below 2 minutes.
+#
+# A Deployment and not a CronJob: one long-running loop remembers that it has told Discord, so a
+# bastion that stays down gives one message, not one a minute.
+#
+# The Discord webhook is the Secret discord-webhook, made once by hand from the bastion's copy, so
+# that it never shows on a command line or in git:
+#
+#   ssh ubuntu@<bastion> 'sudo cat /etc/alertmanager/discord-webhook' |
+#     kubectl -n monitoring create secret generic discord-webhook --from-file=url=/dev/stdin
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bastion-watch
+  namespace: monitoring
+data:
+  watch.sh: |
+    #!/bin/sh
+    set -u
+    webhook=$(cat /webhook/url)
+    misses=0
+    told=0
+
+    post() {
+      # -s and no -S: an error must not print the webhook's address.
+      curl -s -m 10 -o /dev/null -H 'Content-Type: application/json' \
+        -d "{\"content\": \"$1\"}" "$webhook" || echo "Discord did not take the message"
+    }
+
+    while true; do
+      if ! curl -fs -m 5 -o /dev/null "http://$BASTION:9090/-/ready"; then
+        misses=$((misses + 1))
+        echo "$(date -u +%H:%M:%S) Prometheus on the bastion did not answer, $misses time(s) in a row"
+        if [ "$misses" -ge 4 ] && [ "$told" = 0 ]; then
+          post "The bastion's Prometheus has not answered the cluster for 2 minutes. Until it is back, no alert reaches Discord, and if the bastion itself is down, so are the dashboards, backups, deploys, the watcher and the live feed. The app itself keeps running. (bastion-watch in the cluster)"
+          told=1
+        fi
+      else
+        if [ "$told" = 1 ]; then
+          post "The bastion's Prometheus answers the cluster again. (bastion-watch in the cluster)"
+        fi
+        [ "$misses" -gt 0 ] && echo "$(date -u +%H:%M:%S) Prometheus answers again"
+        misses=0
+        told=0
+      fi
+      sleep 30
+    done
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bastion-watch
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bastion-watch
+  template:
+    metadata:
+      labels:
+        app: bastion-watch
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: watch
+          image: curlimages/curl:8.24.0
+          command: ["sh", "/script/watch.sh"]
+          env:
+            - name: BASTION
+              value: "192.168.42.154"
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: script
+              mountPath: /script
+            - name: webhook
+              mountPath: /webhook
+              readOnly: true
+      volumes:
+        - name: script
+          configMap:
+            name: bastion-watch
+        - name: webhook
+          secret:
+            secretName: discord-webhook

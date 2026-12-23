@@ -1,0 +1,63 @@
+# Loki on the bastion (issue #31): one process with its data on the bastion's disk. Grafana Alloy
+# in the cluster pushes the pods' logs here (cluster/monitoring.yaml), on the tenant's internal
+# network only. Logs stay seven days.
+auth_enabled: false
+
+server:
+  http_listen_address: 192.168.42.154
+  http_listen_port: 3100
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /var/lib/loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    filesystem:
+      chunks_directory: /var/lib/loki/chunks
+      rules_directory: /var/lib/loki/rules
+
+schema_config:
+  configs:
+    - from: 2026-12-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+# The alert from the logs (loki-alerts.yml). setup.sh puts it into the folder of the tenant "fake",
+# as Loki calls its only tenant when auth_enabled is off. The link in Discord opens Grafana through
+# the SSH tunnel of README.md.
+ruler:
+  storage:
+    type: local
+    local:
+      directory: /etc/loki/rules
+  rule_path: /var/lib/loki/rules-checked
+  alertmanager_url: http://127.0.0.1:9093
+  external_url: http://localhost:3000
+  datasource_uid: loki
+  enable_api: true
+  ring:
+    kvstore:
+      store: inmemory
+
+limits_config:
+  retention_period: 168h
+  ingestion_rate_mb: 8
+  ingestion_burst_size_mb: 16
+
+compactor:
+  working_directory: /var/lib/loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+analytics:
+  reporting_enabled: false

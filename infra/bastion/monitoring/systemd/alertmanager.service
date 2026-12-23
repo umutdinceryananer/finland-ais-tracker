@@ -1,0 +1,24 @@
+[Unit]
+Description=Alertmanager (issue #31)
+Documentation=https://gitlab.cs.taltech.ee/umutya/iti8801-rebased-infra/-/blob/main/bastion/monitoring/README.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=alertmanager
+Group=alertmanager
+# One Alertmanager, so no cluster port.
+ExecStart=/usr/local/bin/alertmanager --config.file=/etc/alertmanager/alertmanager.yml \
+  --storage.path=/var/lib/alertmanager \
+  --web.listen-address=127.0.0.1:9093 --cluster.listen-address=
+ExecReload=/bin/kill -HUP $MAINPID
+ReadWritePaths=/var/lib/alertmanager
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

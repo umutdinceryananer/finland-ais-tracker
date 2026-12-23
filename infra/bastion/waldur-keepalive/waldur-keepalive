@@ -1,0 +1,11 @@
+#!/bin/sh
+# Keeps the Waldur API token alive (issue #5). ETAIS tokens die after one hour without use, and
+# every request after half that time renews them. A systemd timer runs this every 10 minutes.
+# The token never goes on a command line: printf is a shell builtin and curl reads the header
+# from stdin.
+set -eu
+
+token=$(cat /etc/waldur/token)
+printf 'Authorization: Token %s\n' "$token" |
+  curl --fail --silent --show-error --max-time 30 --output /dev/null --header @- \
+    https://minu.etais.ee/api/users/me/

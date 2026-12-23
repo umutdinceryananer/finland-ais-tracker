@@ -1,0 +1,9 @@
+# RabbitMQ (issue #21). This needs the operator's CRD and webhook from ../rabbitmq-operator/, so
+# the job "cluster" in .gitlab-ci.yml applies this folder last and tries again until the operator
+# answers:
+#
+#   kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/rabbitmq/
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - rabbitmq.yaml

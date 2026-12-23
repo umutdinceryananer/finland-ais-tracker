@@ -1,0 +1,30 @@
+# The RabbitMQ Cluster Operator (issue #21). It runs RabbitMQ from the RabbitmqCluster in
+# ../rabbitmq/. cluster-operator.yml is the release file of v2.23.3, unchanged:
+#
+#   https://github.com/rabbitmq/cluster-operator/releases/download/v2.23.3/cluster-operator.yml
+#
+# Its webhook gets its certificate from cert-manager (../cert-manager.yaml), so the job "cluster"
+# in .gitlab-ci.yml applies this folder after ../ and tries again until cert-manager answers:
+#
+#   kubectl apply --server-side --force-conflicts --field-manager=gitlab-ci -k cluster/rabbitmq-operator/
+#
+# A new operator version restarts the RabbitMQ pods one by one, so read its release notes first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - cluster-operator.yml
+patches:
+  # The release asks for 200m CPU and 500 MiB and caps CPU. We cap no CPU (docs/decisions.md,
+  # Environments).
+  - target:
+      kind: Deployment
+      name: rabbitmq-cluster-operator
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            memory: 192Mi

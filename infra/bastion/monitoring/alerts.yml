@@ -1,0 +1,217 @@
+# The alerts (issue #31). Alertmanager sends each to the team's Discord channel, and again when it
+# is resolved (alertmanager.yml). summary is the line in Discord; description says what to look at.
+# README.md lists them with what each means.
+#
+# A hard reboot of one machine is part of the demo, and a k3s machine is back after about 30 s,
+# so the alerts about machines and pods wait two to ten minutes before they fire.
+groups:
+  # Reports stop in one of two places: before they are accepted, or between the queue and the
+  # database. Both alerts work without any traffic, because the bastion sends test reports
+  # (prometheus.yml, job report).
+  - name: reports
+    rules:
+      # When 5 of the last 16 test reports failed: a minute after the last accepted one, or after two
+      # minutes when only every second one is accepted, as on 6 December (docs/post-mortem.md). A
+      # hard reboot of one machine costs at most four, so it stays quiet.
+      - alert: ReportsNotAccepted
+        expr: avg_over_time(probe_success{job="report"}[4m]) < 0.7
+        labels:
+          severity: critical
+        annotations:
+          summary: "Reports to {{ $labels.namespace }} are not accepted"
+          description: >-
+            The bastion sends a test report every 15 s, like a ship would, and too many of them get no
+            202 within a second. Look at ingest's pods and their log: "publish failed" means that
+            RabbitMQ does not confirm. If AppAddressDown fires too, start there.
+
+      - alert: ReportsNotSaved
+        expr: max by (vhost) (rabbitmq_detailed_queue_messages{queue="ais.reports"}) > 100
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} reports to {{ $labels.vhost }} wait to be saved"
+          description: >-
+            Reports are accepted, but tracker does not save them fast enough, or not at all. They are
+            safe in RabbitMQ meanwhile. Look at tracker's pods and their log, and at PostgreSQL.
+
+  - name: app
+    rules:
+      - alert: AppAddressDown
+        expr: probe_success{job="app"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: The app address does not answer
+          description: >-
+            From the bastion, https://ships.yananer.dev:8443 has not answered for a minute. Check which
+            machine holds the address (journalctl -u watcher on the bastion) and whether its Traefik
+            answers (alert TraefikDown).
+
+      - alert: TraefikDown
+        expr: probe_success{job="traefik_on_machine"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Traefik on {{ $labels.machine }} does not answer"
+          description: >-
+            The watcher's check of Traefik on {{ $labels.machine }} has failed for two minutes. The
+            watcher does not move the app address to this machine meanwhile.
+
+  - name: machines
+    rules:
+      - alert: MachineDown
+        expr: up{job="node"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.machine }} does not answer"
+          description: >-
+            node_exporter on {{ $labels.machine }} has not answered the bastion for two minutes. A
+            machine that was hard-rebooted is back after about 30 s.
+
+      - alert: KubernetesMachineNotReady
+        expr: kube_node_status_condition{condition="Ready", status="true"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kubernetes says {{ $labels.node }} is not ready"
+          description: >-
+            After 5 minutes of this, Kubernetes moves the machine's pods elsewhere. PostgreSQL and
+            RabbitMQ pods stay, because their data is on that machine's disk.
+
+      - alert: DiskFilling
+        expr: node_filesystem_avail_bytes{fstype="ext4"} / node_filesystem_size_bytes{fstype="ext4"} < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.mountpoint }} on {{ $labels.machine }} is over 90% full"
+          description: >-
+            Less than a tenth of {{ $labels.mountpoint }} is free. On a k3s machine, etcd, RabbitMQ and
+            PostgreSQL share that disk; on the bastion, /srv/backups holds the dumps.
+
+      - alert: MemoryLow
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.machine }} has less than a tenth of its memory free"
+          description: >-
+            Every machine has 4 GB. The kernel kills the biggest process when memory runs out, often
+            RabbitMQ or PostgreSQL (docs/decisions.md, Memory estimate).
+
+  - name: pods
+    rules:
+      - alert: PodRestarting
+        expr: increase(kube_pod_container_status_restarts_total[15m]) > 2
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.pod }} restarted {{ $value | printf \"%.0f\" }} times in 15 minutes"
+          description: >-
+            Its container {{ $labels.container }} keeps stopping. Its logs are in Grafana, Explore, Loki,
+            with the label pod="{{ $labels.pod }}".
+
+      - alert: PodNotRunning
+        expr: kube_pod_status_phase{phase=~"Pending|Failed|Unknown"} == 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.pod }} is {{ $labels.phase }}"
+          description: >-
+            The pod has not been running for ten minutes. kubectl describe pod shows why.
+
+  # Both rules count what answers. When nothing answers, count gives no value at all instead of 0,
+  # and the alert would stay silent, so "or vector(0)" makes it 0.
+  - name: data
+    rules:
+      # Alloy scrapes each node twice (cluster/monitoring.yaml): as data/rabbitmq, and as
+      # rabbitmq-queues for the messages of each queue. Both bring rabbitmq_identity_info, so the
+      # nodes are counted by name.
+      - alert: RabbitMQNodeMissing
+        expr: (count(count by (rabbitmq_node) (rabbitmq_identity_info)) or vector(0)) < 3
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Only {{ $value }} of 3 RabbitMQ nodes report"
+          description: >-
+            The quorum queues keep working with two of three nodes, but not with one.
+
+      - alert: PostgresInstanceDown
+        expr: (count(cnpg_collector_up == 1) or vector(0)) < 2
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Only {{ $value }} of 2 PostgreSQL instances answer"
+          description: >-
+            With one instance away, writes wait, because every write needs the standby too
+            (cluster/postgres/cluster.yaml). The reports wait in RabbitMQ meanwhile.
+
+  - name: bastion
+    rules:
+      - alert: BackupLate
+        expr: time() - pg_backup_last_success_timestamp_seconds > 2 * 3600
+        labels:
+          severity: warning
+        annotations:
+          summary: The last backup of PostgreSQL is more than two hours old
+          description: >-
+            The hourly dump has failed or not run. journalctl -u pg-backup on the bastion says why
+            (bastion/backup/README.md).
+
+      - alert: BackupNeverRan
+        expr: absent(pg_backup_last_success_timestamp_seconds)
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: The bastion has no record of a backup of PostgreSQL
+          description: >-
+            pg-backup writes its last success to /var/lib/node_exporter/textfile/pg_backup.prom. Check
+            the timer with systemctl list-timers pg-backup.timer.
+
+      # The services that run all the time. pg-backup and waldur-keepalive run from timers and are
+      # inactive between runs, so for them only a failure counts (BastionServiceFailed).
+      - alert: BastionServiceDown
+        expr: node_systemd_unit_state{machine="bastion", state="active", name!~"pg-backup.service|waldur-keepalive.service"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} on the bastion is not running"
+          description: >-
+            systemctl status {{ $labels.name }} on the bastion says why.{{ if eq $labels.name "watcher.service" }}
+            While the watcher is stopped, nothing moves the app address off a machine that goes
+            down.{{ end }}
+
+      - alert: BastionServiceFailed
+        expr: node_systemd_unit_state{machine="bastion", state="failed"} == 1
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} on the bastion failed"
+          description: >-
+            journalctl -u {{ $labels.name }} on the bastion says why.
+
+      # The live bridge (loadgen live) writes when ingest last accepted a live report, every 15 s.
+      # The file stays when the bridge crashes, so this also fires for a bridge that keeps
+      # restarting. A bridge stopped on purpose takes its file away, and nothing fires.
+      - alert: LiveFeedStopped
+        expr: time() - live_bridge_last_accepted_timestamp_seconds > 300
+        labels:
+          severity: warning
+        annotations:
+          summary: "No live report has reached {{ $labels.namespace }} for {{ $value | humanizeDuration }}"
+          description: >-
+            The map of {{ $labels.namespace }} stops moving. journalctl -u live-bridge@{{ $labels.namespace }}
+            on the bastion says whether Digitraffic or ingest is the problem (loadgen README, The live
+            feed). If ReportsNotAccepted fires too, start there.

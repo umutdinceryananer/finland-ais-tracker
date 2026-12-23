@@ -1,0 +1,11 @@
+{
+  "api": "https://minu.etais.ee/api/",
+  "floating_ip": "https://minu.etais.ee/api/openstack-floating-ips/aa88002638444fa583ca8f380616e380/",
+  "host": "ships.yananer.dev",
+  "port": 8443,
+  "machines": [
+    {"name": "k3s-1", "address": "192.168.42.218", "port_url": "https://minu.etais.ee/api/openstack-ports/88c2aad41bf44097a40df049090bba2e/"},
+    {"name": "k3s-2", "address": "192.168.42.29", "port_url": "https://minu.etais.ee/api/openstack-ports/816ba5467dd74afe9a826fee3bd43284/"},
+    {"name": "k3s-3", "address": "192.168.42.95", "port_url": "https://minu.etais.ee/api/openstack-ports/b6c46edda3364f17a606a46937bb944f/"}
+  ]
+}

@@ -1,0 +1,107 @@
+# Prometheus on the bastion (issue #31). It scrapes node_exporter on every machine itself, so a
+# machine that stops answering shows within 15 s, and it asks the app address the way a user does,
+# through blackbox_exporter. Grafana Alloy in the cluster pushes the rest by remote write: the pods'
+# metrics, the kubelet's and kube-state-metrics' (cluster/monitoring.yaml). README.md says how to
+# reach it and what each alert means.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [127.0.0.1:9093]
+
+scrape_configs:
+  # The machines, through node_exporter. On the k3s machines it runs as a pod on the host network
+  # (cluster/monitoring.yaml), and the tenant's default group lets the bastion reach port 9100.
+  - job_name: node
+    static_configs:
+      - targets: [127.0.0.1:9100]
+        labels: {machine: bastion}
+      - targets: [192.168.42.218:9100]
+        labels: {machine: k3s-1}
+      - targets: [192.168.42.29:9100]
+        labels: {machine: k3s-2}
+      - targets: [192.168.42.95:9100]
+        labels: {machine: k3s-3}
+
+  # The app address as a user sees it: HTTPS for ships.yananer.dev on 8443, from the bastion,
+  # which sits in TalTech Cloud and so may reach 8443 (terraform/access.tf).
+  - job_name: app
+    metrics_path: /probe
+    params:
+      module: [https_answers]
+    static_configs:
+      - targets: [https://ships.yananer.dev:8443/]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # A test report every 15 s, the whole way that a ship's report goes (blackbox.yml). The SLO is
+  # measured with the ones to production (#36).
+  - job_name: report
+    metrics_path: /probe
+    params:
+      module: [report_accepted]
+    static_configs:
+      - targets: [https://ships.yananer.dev:8443/v1/reports]
+        labels: {namespace: production}
+      - targets: [https://staging.ships.yananer.dev:8443/v1/reports]
+        labels: {namespace: staging}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # Each machine's Traefik, asked the way the watcher asks it (bastion/watcher/watcher.py).
+  - job_name: traefik_on_machine
+    metrics_path: /probe
+    params:
+      module: [traefik_answers]
+    static_configs:
+      - targets: [192.168.42.218:8443]
+        labels: {machine: k3s-1}
+      - targets: [192.168.42.29:8443]
+        labels: {machine: k3s-2}
+      - targets: [192.168.42.95:8443]
+        labels: {machine: k3s-3}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: 127.0.0.1:9115
+
+  # The monitoring itself.
+  - job_name: prometheus
+    static_configs:
+      - targets: [192.168.42.154:9090]
+        labels: {machine: bastion}
+  - job_name: alertmanager
+    static_configs:
+      - targets: [127.0.0.1:9093]
+        labels: {machine: bastion}
+  - job_name: loki
+    static_configs:
+      - targets: [192.168.42.154:3100]
+        labels: {machine: bastion}
+  - job_name: grafana
+    static_configs:
+      - targets: [127.0.0.1:3000]
+        labels: {machine: bastion}
+  - job_name: blackbox
+    static_configs:
+      - targets: [127.0.0.1:9115]
+        labels: {machine: bastion}

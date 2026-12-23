@@ -1,0 +1,26 @@
+# Who may manage the cluster with their own certificate (issue #20, docs/access.md). A member's
+# certificate only says who they are; this list says what they may do. Taking a member off the
+# list takes their rights away at once, even though their certificate stays valid until it ends.
+# Adding or removing a member is an access change, so it goes through a merge request.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: members
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  # The names are the GitLab usernames, which become the common name in each certificate.
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: umutya
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: anrozk
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: nikest
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: barisu

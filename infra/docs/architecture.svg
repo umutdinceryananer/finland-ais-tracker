@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -194 1628 1052" width="1628" height="1052" role="img" aria-label="Ship Tracker architecture" font-family="Inter, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+<rect x="-24" y="-194" width="1628" height="1052" fill="#ffffff"/>
+<rect x="0" y="0" width="260" height="834" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="4" y="-11" font-size="14" text-anchor="start" fill="#334155" xml:space="preserve"><tspan font-weight="700">Outside</tspan></text>
+<rect x="320" y="0" width="1260" height="834" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="324" y="-11" font-size="14" text-anchor="start" fill="#334155" xml:space="preserve"><tspan font-weight="700">ETAIS tenant · 8 vCPU · 16 GB RAM · 160 GB disk · 2 public addresses</tspan></text>
+<rect x="600" y="56" width="956" height="410" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="604" y="45" font-size="14" text-anchor="start" fill="#334155" xml:space="preserve"><tspan font-weight="700">k3s cluster · 3 machines, all k3s servers · 2 vCPU and 4 GB each</tspan></text>
+<rect x="600" y="530" width="956" height="280" rx="14" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="604" y="519" font-size="14" text-anchor="start" fill="#334155" xml:space="preserve"><tspan font-weight="700">Bastion VM · 2 vCPU · 4 GB</tspan></text>
+<path d="M236 128 L344 128" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M544 128 L624 128" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M776 128 L840 128" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M1016 128 L1080 128" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M1280 128 L1344 128" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M1432 176 L1432 240" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M1332 296 L1032 296" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/><rect x="1161.6" y="287.0" width="40.8" height="18" rx="4" fill="#ffffff" stroke="none"/><text x="1182.0" y="300.0" font-size="11" text-anchor="middle" fill="#334155">reads</text>
+<path d="M700 176 L700 296 L840 296" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M236 261 L572 261 L572 734 L724 734" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/><rect x="365.2" y="252.0" width="77.7" height="18" rx="4" fill="#ffffff" stroke="none"/><text x="404.0" y="265.0" font-size="11" text-anchor="middle" fill="#334155">deploy jobs</text>
+<path d="M1078 466 L1078 510 L1120 510 L1120 554" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M236 610 L344 610" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M544 610 L624 610" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M1078 466 L1078 510 L902 510 L902 554" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<path d="M812 690 L812 466" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="24" y="96" width="212" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="130" y="122" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Users</tspan></text>
+<text x="130" y="139" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">web browsers</tspan></text>
+<rect x="24" y="205" width="212" height="112" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="130" y="238" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">gitlab.cs.taltech.ee</tspan></text>
+<text x="130" y="255" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">5 repos under umutya,</tspan></text>
+<text x="130" y="272" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">pipelines, registry,</tspan></text>
+<text x="130" y="289" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">TalTech runner</tspan></text>
+<rect x="24" y="355" width="212" height="150" rx="10" fill="#fce7f3" stroke="#db2777" stroke-width="1.5"/>
+<text x="38" y="407" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Still open</tspan></text>
+<text x="38" y="424" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- live feed</tspan></text>
+<text x="38" y="441" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- ship events</tspan></text>
+<text x="38" y="458" font-size="13" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">- watch areas</tspan></text>
+<rect x="24" y="578" width="212" height="64" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="130" y="604" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Admins</tspan></text>
+<text x="130" y="621" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">the four of us</tspan></text>
+<rect x="344" y="72" width="200" height="112" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="444" y="96" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">App address</tspan><tspan font-weight="400"> :8443</tspan></text>
+<text x="444" y="113" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">ships.yananer.dev,</tspan></text>
+<text x="444" y="130" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">only from TalTech;</tspan></text>
+<text x="444" y="147" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">a floating IP on one</tspan></text>
+<text x="444" y="164" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">of the 3 machines</tspan></text>
+<rect x="344" y="562" width="200" height="96" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="444" y="595" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Admin address</tspan></text>
+<text x="444" y="612" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">SSH only from TalTech,</tspan></text>
+<text x="444" y="629" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">VPN and our homes</tspan></text>
+<rect x="624" y="80" width="152" height="96" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="700" y="113" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Traefik</tspan><tspan font-weight="400"> ×3</tspan></text>
+<text x="700" y="130" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">HTTPS on 8443,</tspan></text>
+<text x="700" y="147" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">one on each machine</tspan></text>
+<rect x="840" y="80" width="176" height="96" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="928" y="113" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">ingest</tspan><tspan font-weight="400"> ×2</tspan></text>
+<text x="928" y="130" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">queues a report,</tspan></text>
+<text x="928" y="147" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">answers 202</tspan></text>
+<rect x="1080" y="80" width="200" height="96" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><line x1="1094" y1="86" x2="1094" y2="170" stroke="#d97706" stroke-width="1.2"/><line x1="1266" y1="86" x2="1266" y2="170" stroke="#d97706" stroke-width="1.2"/>
+<text x="1180" y="113" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">RabbitMQ</tspan><tspan font-weight="400"> ×3</tspan></text>
+<text x="1180" y="130" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">quorum queue,</tspan></text>
+<text x="1180" y="147" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">keeps reports safe</tspan></text>
+<rect x="1344" y="80" width="176" height="96" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1432" y="113" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">tracker</tspan><tspan font-weight="400"> ×2</tspan></text>
+<text x="1432" y="130" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">saves each report</tspan></text>
+<text x="1432" y="147" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">once</tspan></text>
+<rect x="840" y="248" width="192" height="96" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="936" y="281" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">watch</tspan><tspan font-weight="400"> ×2</tspan></text>
+<text x="936" y="298" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">map page</tspan></text>
+<text x="936" y="315" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">and read API</tspan></text>
+<path d="M1332 250 A100.0 10 0 0 1 1532 250 V342 A100.0 10 0 0 1 1332 342 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><path d="M1332 250 A100.0 10 0 0 0 1532 250" fill="none" stroke="#d97706" stroke-width="1.5"/>
+<text x="1432" y="291" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">PostgreSQL</tspan><tspan font-weight="400"> ×2 (CNPG)</tspan></text>
+<text x="1432" y="308" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">sync replication,</tspan></text>
+<text x="1432" y="325" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">hourly dump to bastion</tspan></text>
+<rect x="624" y="566" width="176" height="88" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="712" y="595" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">SSH jump host</tspan></text>
+<text x="712" y="612" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">the only way in</tspan></text>
+<text x="712" y="629" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">for admins</tspan></text>
+<rect x="1004" y="554" width="232" height="112" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="1120" y="578" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Monitoring</tspan></text>
+<text x="1120" y="595" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">Prometheus, Alertmanager,</tspan></text>
+<text x="1120" y="612" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">Loki and Grafana:</tspan></text>
+<text x="1120" y="629" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">metrics and logs in,</tspan></text>
+<text x="1120" y="646" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">alerts out to Discord</tspan></text>
+<rect x="1258" y="554" width="200" height="112" rx="10" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="1358" y="595" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Load generator</tspan></text>
+<text x="1358" y="612" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">sends the recording</tspan></text>
+<text x="1358" y="629" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">to the app address</tspan></text>
+<path d="M824 564 A78.0 10 0 0 1 980 564 V656 A78.0 10 0 0 1 824 656 Z" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/><path d="M824 564 A78.0 10 0 0 0 980 564" fill="none" stroke="#d97706" stroke-width="1.5"/>
+<text x="902" y="597" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Backups</tspan></text>
+<text x="902" y="614" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">hourly pg_dump,</tspan></text>
+<text x="902" y="631" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">20 GB volume</tspan></text>
+<text x="902" y="648" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">of its own</tspan></text>
+<rect x="724" y="690" width="176" height="88" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="812" y="711" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Deploy runner</tspan></text>
+<text x="812" y="728" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">runs the deploy jobs,</tspan></text>
+<text x="812" y="745" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">the only way to the</tspan></text>
+<text x="812" y="762" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">cluster API</tspan></text>
+<rect x="1004" y="690" width="232" height="88" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="1120" y="719" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Watcher</tspan></text>
+<text x="1120" y="736" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">moves the app address</tspan></text>
+<text x="1120" y="753" font-size="13" text-anchor="middle" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">to a healthy machine</tspan></text>
+<text x="0" y="-147" font-size="28" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="700">Ship Tracker architecture</tspan></text>
+<text x="0" y="-81" font-size="18" text-anchor="start" fill="#0f172a" xml:space="preserve"><tspan font-weight="400">Any one machine can reboot without losing a report.</tspan></text>
+<text x="900" y="-76" font-size="12" text-anchor="start" fill="#475569" xml:space="preserve"><tspan font-weight="400">Blue · code we write      Yellow · keeps data      Pink · still open</tspan></text>
+<text x="624" y="394" font-size="12" text-anchor="start" fill="#475569" xml:space="preserve"><tspan font-weight="400">Also on the three machines · cert-manager, which gets the Let's Encrypt certificate through Cloudflare DNS · the operators of</tspan></text>
+<text x="624" y="410" font-size="12" text-anchor="start" fill="#475569" xml:space="preserve"><tspan font-weight="400">RabbitMQ and PostgreSQL · node_exporter, Grafana Alloy and kube-state-metrics for the monitoring on the bastion · the</tspan></text>
+<text x="624" y="426" font-size="12" text-anchor="start" fill="#475569" xml:space="preserve"><tspan font-weight="400">namespaces production and staging for the services, data for RabbitMQ and PostgreSQL, and monitoring · staging runs one pod</tspan></text>
+<text x="624" y="442" font-size="12" text-anchor="start" fill="#475569" xml:space="preserve"><tspan font-weight="400">per service, with its own RabbitMQ vhost and its own database</tspan></text>
+</svg>

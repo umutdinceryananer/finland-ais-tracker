@@ -1,0 +1,46 @@
+# A container without its own memory limit gets these. Memory is tight, about 89 % in the estimate
+# in docs/decisions.md, so a pod without a limit could push the others out of a machine. Every pod
+# should still set its own requests and limits; these only catch the ones that forget.
+#
+# No CPU limit: a CPU limit slows a pod down even when the machine has CPU to spare.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: defaults
+  namespace: production
+spec:
+  limits:
+    - type: Container
+      default:
+        memory: 256Mi
+      defaultRequest:
+        memory: 128Mi
+        cpu: 50m
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: defaults
+  namespace: staging
+spec:
+  limits:
+    - type: Container
+      default:
+        memory: 256Mi
+      defaultRequest:
+        memory: 128Mi
+        cpu: 50m
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: defaults
+  namespace: data
+spec:
+  limits:
+    - type: Container
+      default:
+        memory: 256Mi
+      defaultRequest:
+        memory: 128Mi
+        cpu: 50m

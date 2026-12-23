@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: example
+  labels:
+    app.kubernetes.io/name: example
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: example
+  # A new pod starts first, and an old one stops only when the new one is ready. So a version
+  # whose pods never become ready never replaces the old one.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: example
+    spec:
+      # Only for a service that does not use the Kubernetes API, as ours do not.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+      containers:
+        - name: example
+          image: app
+          ports:
+            - name: http
+              containerPort: 8080
+          # Ready only when it answers. Without this, a broken version counts as ready.
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          # A service that uses RabbitMQ adds its address like this (#21):
+          # envFrom:
+          #   - secretRef:
+          #       name: rabbitmq

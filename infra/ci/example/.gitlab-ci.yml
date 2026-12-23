@@ -1,0 +1,11 @@
+# The example service's pipeline: its own tests, then the shared build and deploy (#23).
+include:
+  - project: umutya/iti8801-rebased-infra
+    ref: main
+    file: ci/service.yml
+
+test:
+  stage: test
+  image: python:3.13-slim
+  script:
+    - python -m py_compile app.py

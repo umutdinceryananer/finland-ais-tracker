@@ -1,0 +1,6 @@
+# The migration, which the deploy runs before it changes anything else. Only a service with a
+# database needs this folder; delete it otherwise.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - job.yaml

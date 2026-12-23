@@ -1,0 +1,27 @@
+# Alertmanager on the bastion (issue #31): every alert of alerts.yml goes to the team's Discord
+# channel, and again when it is resolved. The webhook's URL lets anyone post to the channel, so it
+# is only in /etc/alertmanager/discord-webhook, readable by root and alertmanager (README.md).
+route:
+  receiver: discord
+  group_by: [alertname, machine, namespace]
+  # Wait for alerts that come together, such as all pods of a machine that went down.
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+
+receivers:
+  - name: discord
+    discord_configs:
+      - webhook_url_file: /etc/alertmanager/discord-webhook
+        send_resolved: true
+        # Without these, Discord shows every label in the title. Here each alert gets its summary,
+        # what to look at, and a link to its graph, which opens through the SSH tunnel of README.md.
+        # Prometheus links to the table, which is empty again once the alert is resolved, so the
+        # link opens the graph of the last hour instead.
+        title: >-
+          {{ if eq .Status "firing" }}Firing{{ else }}Resolved{{ end }}: {{ .CommonLabels.alertname }}{{ with .CommonLabels.machine }} on {{ . }}{{ end }}
+        message: |-
+          {{ range .Alerts }}{{ if eq .Status "firing" }}**{{ .Annotations.summary }}**
+          {{ .Annotations.description }} [Graph]({{ reReplaceAll "g0.tab=1" "g0.tab=0" .GeneratorURL }})
+          {{ else }}Resolved: {{ .Annotations.summary }}
+          {{ end }}{{ end }}

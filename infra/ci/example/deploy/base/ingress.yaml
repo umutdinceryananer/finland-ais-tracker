@@ -1,0 +1,21 @@
+# Traefik sends /example on the app's name to this service, over HTTPS on 8443 with the app's
+# certificate (#17). staging and production put in the name.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: example
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: NAME
+      http:
+        paths:
+          - path: /example
+            pathType: Prefix
+            backend:
+              service:
+                name: example
+                port:
+                  name: http

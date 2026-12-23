@@ -1,0 +1,233 @@
+# The cluster's part of the monitoring (issue #31). Prometheus, Loki, Grafana and Alertmanager run
+# on the bastion (bastion/monitoring/); here run the agents that feed them:
+#
+# - node_exporter on every machine, on the host network, which Prometheus on the bastion scrapes
+#   itself at <machine>:9100, so a machine that stops answering shows within 15 s
+# - Grafana Alloy on every machine, which sends the metrics and the logs of the pods on its own
+#   machine to the bastion, on the tenant's internal network. It scrapes every container port named
+#   metrics, prometheus or http-metrics, so a service gets scraped by naming its port metrics
+# - kube-state-metrics, which tells what Kubernetes thinks of its objects: pods, restarts, machines
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: prometheus-node-exporter
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: prometheus-node-exporter
+  version: 6.0.0
+  targetNamespace: monitoring
+  valuesContent: |-
+    hostNetwork: true
+    service:
+      port: 9100
+    resources:
+      requests:
+        cpu: 10m
+        memory: 24Mi
+      limits:
+        memory: 64Mi
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: kube-state-metrics
+  namespace: kube-system
+spec:
+  repo: https://prometheus-community.github.io/helm-charts
+  chart: kube-state-metrics
+  version: 9.1.1
+  targetNamespace: monitoring
+  valuesContent: |-
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 128Mi
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: alloy
+  namespace: kube-system
+spec:
+  repo: https://grafana.github.io/helm-charts
+  chart: alloy
+  version: 1.16.0
+  targetNamespace: monitoring
+  valuesContent: |-
+    controller:
+      type: daemonset
+    alloy:
+      resources:
+        requests:
+          cpu: 20m
+          memory: 96Mi
+        limits:
+          memory: 256Mi
+      configMap:
+        content: |-
+          // Each Alloy looks only at the pods of its own machine. HOSTNAME is the machine's name.
+          logging {
+            level = "warn"
+          }
+
+          discovery.kubernetes "pods" {
+            role = "pod"
+            selectors {
+              role  = "pod"
+              field = "spec.nodeName=" + sys.env("HOSTNAME")
+            }
+          }
+
+          discovery.kubernetes "machine" {
+            role = "node"
+            selectors {
+              role  = "node"
+              field = "metadata.name=" + sys.env("HOSTNAME")
+            }
+          }
+
+          // The labels every pod's metrics and logs get.
+          discovery.relabel "pods" {
+            targets = discovery.kubernetes.pods.targets
+            rule {
+              source_labels = ["__meta_kubernetes_pod_phase"]
+              regex         = "Pending|Succeeded|Failed"
+              action        = "drop"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_namespace"]
+              target_label  = "namespace"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_name"]
+              target_label  = "pod"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_container_name"]
+              target_label  = "container"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_node_name"]
+              target_label  = "machine"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_label_app"]
+              regex         = "(.+);.*|;(.+)"
+              replacement   = "$1$2"
+              target_label  = "app"
+            }
+          }
+
+          // Metrics: every container port named metrics, prometheus or http-metrics, and
+          // kube-state-metrics' port http. Not node_exporter: the bastion scrapes it itself.
+          discovery.relabel "metrics" {
+            targets = discovery.relabel.pods.output
+            rule {
+              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+              regex         = "prometheus-node-exporter"
+              action        = "drop"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_container_port_name"]
+              regex         = ".*;(metrics|prometheus|http-metrics)|kube-state-metrics;http"
+              action        = "keep"
+            }
+            rule {
+              source_labels = ["namespace", "container"]
+              separator     = "/"
+              target_label  = "job"
+            }
+          }
+
+          prometheus.scrape "pods" {
+            targets         = discovery.relabel.metrics.output
+            scrape_interval = "15s"
+            forward_to      = [prometheus.remote_write.bastion.receiver]
+          }
+
+          // RabbitMQ counts the messages of each queue only on its detailed endpoint.
+          discovery.relabel "rabbitmq_queues" {
+            targets = discovery.relabel.pods.output
+            rule {
+              source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component", "__meta_kubernetes_pod_container_port_name"]
+              regex         = "rabbitmq;prometheus"
+              action        = "keep"
+            }
+            rule {
+              target_label = "job"
+              replacement  = "rabbitmq-queues"
+            }
+          }
+
+          prometheus.scrape "rabbitmq_queues" {
+            targets         = discovery.relabel.rabbitmq_queues.output
+            metrics_path    = "/metrics/detailed"
+            params          = { "family" = ["queue_coarse_metrics", "queue_consumer_count"] }
+            scrape_interval = "15s"
+            forward_to      = [prometheus.remote_write.bastion.receiver]
+          }
+
+          // Each container's CPU, memory and network, from this machine's kubelet.
+          discovery.relabel "kubelet" {
+            targets = discovery.kubernetes.machine.targets
+            rule {
+              source_labels = ["__meta_kubernetes_node_address_InternalIP"]
+              replacement   = "$1:10250"
+              target_label  = "__address__"
+            }
+            rule {
+              source_labels = ["__meta_kubernetes_node_name"]
+              target_label  = "machine"
+            }
+            rule {
+              target_label = "job"
+              replacement  = "cadvisor"
+            }
+          }
+
+          prometheus.scrape "cadvisor" {
+            targets           = discovery.relabel.kubelet.output
+            metrics_path      = "/metrics/cadvisor"
+            scheme            = "https"
+            bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+            tls_config {
+              insecure_skip_verify = true
+            }
+            scrape_interval = "30s"
+            forward_to      = [prometheus.relabel.cadvisor.receiver]
+          }
+
+          prometheus.relabel "cadvisor" {
+            rule {
+              source_labels = ["__name__"]
+              regex         = "container_(cpu_usage_seconds_total|memory_working_set_bytes|network_receive_bytes_total|network_transmit_bytes_total|oom_events_total)"
+              action        = "keep"
+            }
+            forward_to = [prometheus.remote_write.bastion.receiver]
+          }
+
+          prometheus.remote_write "bastion" {
+            endpoint {
+              url = "http://192.168.42.154:9090/api/v1/write"
+            }
+          }
+
+          // Logs: every container of this machine's pods, read through the Kubernetes API.
+          loki.source.kubernetes "pods" {
+            targets    = discovery.relabel.pods.output
+            forward_to = [loki.write.bastion.receiver]
+          }
+
+          loki.write "bastion" {
+            endpoint {
+              url = "http://192.168.42.154:3100/loki/api/v1/push"
+            }
+          }
