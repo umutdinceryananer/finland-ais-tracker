@@ -10,3 +10,26 @@ iniconfig==2.3.1
 packaging==26.4
 pluggy==1.7.0
 Pygments==2.21.0
+
+# tests/test_contract.py: requests made up from the OpenAPI schema (infra #51).
+schemathesis==4.36.4
+
+# What schemathesis brings with it.
+charset-normalizer==3.5.3
+colorama==0.4.6; sys_platform == "win32"
+graphql-core==3.3.2
+harfile==0.7.1
+hypothesis==6.177.1
+hypothesis-graphql==0.13.7
+jsonschema_rs==0.66.1
+markdown-it-py==4.4.0
+MarkupSafe==3.0.4
+mdurl==0.1.2
+pyrate-limiter==4.6.0
+PyYAML==6.0.5
+requests==2.34.2
+rich==15.0.0
+sortedcontainers==2.4.0
+tomli==2.5.0
+urllib3==2.8.1
+Werkzeug==3.1.9
