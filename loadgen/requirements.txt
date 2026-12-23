@@ -1,0 +1,5 @@
+httpx==0.29.0
+# For "loadgen check", which reads tracker's database.
+asyncpg==0.32.0
+# For "loadgen live", which subscribes to Digitraffic's MQTT feed, the version poc/ais-probe used.
+paho-mqtt==2.2.0
