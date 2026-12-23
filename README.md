@@ -1,6 +1,6 @@
-# Ship Tracker
+# Finland AIS Tracker
 
-A live map of the ships in the Baltic Sea, built to keep running under load, through deploys, and while its machines are hard-rebooted.
+A live map of the ships in Finnish waters and the Baltic Sea, fed by the AIS position reports that Finland publishes through Digitraffic. It keeps running under load, through deploys, and while its own machines are hard-rebooted.
 
 It is the team project of team rebased for ITI8801 Cloud Architectures and DevOps at TalTech, autumn 2026. The app itself stays small on purpose: the work went into running it.
 
