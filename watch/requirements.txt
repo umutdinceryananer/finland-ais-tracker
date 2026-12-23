@@ -1,0 +1,20 @@
+# What watch runs on. Every version is fixed, also of what these four bring with them, so that
+# the image of a commit is the same whenever it is built.
+fastapi==0.165.1
+uvicorn==0.55.0
+asyncpg==0.32.0
+prometheus_client==0.26.0
+
+# What the four above bring with them.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+h11==0.16.0
+idna==3.21
+opentelemetry-api==1.46.1
+pydantic==2.14.4
+pydantic_core==2.50.5
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
